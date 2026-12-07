@@ -9,9 +9,9 @@ namespace App;
  * Sürüm yalnızca `tools/release.php publish` ile değişir (GUNCELLEME.md); elle düzenlemeyin.
  * Dosya doğrulama (file verification) bu sürüme göre manifest üretir.
  *
- * @version 1.12.13
+ * @version 1.12.14
  */
 final class Version
 {
-    public const VERSION = '1.12.13';
+    public const VERSION = '1.12.14';
 }
