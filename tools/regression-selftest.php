@@ -37,6 +37,8 @@ DB::schema()->create('settings', function ($c) {
     $c->string('key');
     $c->text('value')->nullable();
 });
+// bağlantılarda kullanıcı adı görünen adres modu
+DB::table('settings')->insert(['key' => 'sef_url_mode', 'value' => 'slug']);
 
 // --- 1) url_encode: Twig'in yerleşiği gibi hem metin hem dizi (sorgu dizesi) kabul etmeli
 echo "url_encode filtresi\n";
@@ -76,6 +78,7 @@ DB::schema()->create('users', function ($c) {
     $c->dateTime('email_verified_at')->nullable();
     $c->dateTime('created_at')->nullable();
     $c->dateTime('deleted_at')->nullable();
+    $c->string('url_key')->nullable();
 });
 foreach (['topics', 'posts'] as $table) {
     DB::schema()->create($table, function ($c) {
@@ -133,13 +136,29 @@ $t('üye sayısı yasaklı/kapatılmış dışındaki kayıtlı hesaplar (=3)', 
 $t('konu sayısı gerçek tablodan (=1)', (int) $live->total_topics === 1, (string) $live->total_topics);
 $t('mesaj sayısı gerçek tablodan (=2)', (int) $live->total_posts === 2, (string) $live->total_posts);
 
-// --- 3) kodlanmış Türkçe ad içeren bağlantı bozulmamalı (alt bilgi üye bağlantısı)
-echo "üye bağlantısı
-";
-$got = url_path_sanitize('member/' . rawurlencode('İbrahimsarac'));
-$t('%C4%B0brahimsarac -> member/ibrahimsarac', $got === 'member/ibrahimsarac', $got);
-$got = url_path_sanitize('member/' . rawurlencode('Şükrü Öz'));
-$t('boşluk ve Türkçe harfler slug olur', $got === 'member/sukru-oz', $got);
+// --- 3) üye bağlantısı tam tur: üretilen adres yönlendirilince AYNI üye bulunmalı
+echo "üye bağlantısı\n";
+$router = new \Forecor\Core\Router(app_url_base_path());
+$router->get('/member/{username}', 'MemberController@profile');
+$router->get('/member/{username}/about', 'MemberController@about');
+$router->get('/blog/yazar/{username}', 'BlogController@author');
+$id = 1000;
+foreach (['ali_veli', 'selin baran', 'Mina"', 'İbrahimsarac', 'Şükrü Öz', 'by.yigido-58', 'tuncer.yilmaz', 'soru?isareti', 'yuzde%25', 'duz'] as $name) {
+    DB::table('users')->insert(['id' => ++$id, 'username' => $name, 'created_at' => '2020-01-01 00:00:00']);
+    $user = \App\Models\User::find($id);
+    // şablonlardaki iki kullanım: member_url_path(u) ve username|e('url')
+    foreach (['yardımcı' => member_url_path($user), 'şablon' => rawurlencode($name)] as $how => $path) {
+        $url = core_url('member/' . $path);
+        $match = $router->match('GET', $url);
+        $found = $match ? resolve_member((string) ($match['params'][0] ?? '')) : null;
+        $t("{$name} ({$how})", $found !== null && (int) $found->id === $id, $url);
+    }
+}
+$match = $router->match('GET', core_url('member/' . rawurlencode('selin baran') . '/about'));
+$t('alt sayfa (about) da çözülür', ($match['params'][0] ?? '') === 'selin baran', json_encode($match));
+$match = $router->match('GET', core_url('blog/yazar/' . rawurlencode('ali_veli')));
+$t('blog yazar sayfası adı korur', ($match['params'][0] ?? '') === 'ali_veli', json_encode($match));
+$t('diğer yollar eskisi gibi slug olur', url_path_sanitize('forum/Şükrü Öz') === 'forum/sukru-oz', url_path_sanitize('forum/Şükrü Öz'));
 
 // --- 4) lisans ibaresi: her temanın alt bilgisi MegaforBB ve Megabre'yi içerir
 echo "alt bilgi ibaresi\n";
