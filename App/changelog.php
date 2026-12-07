@@ -8,6 +8,25 @@ declare(strict_types=1);
  * Gruplar: 'Yeni', 'İyileştirme', 'Düzeltme', 'Veritabanı'. `--notes` verilmezse 'summary' maddeleri bildirimde kullanılır.
  */
 return [
+    '1.12.15' => [
+        'date' => '2026-12-07',
+        'title' => 'Alt bilgi istatistik kartı gerçek verileri gösteriyor',
+        'summary' => [
+            '"Son kayıt olan üye" ve üye sayısı artık üyeler sayfasıyla aynı; e-postasını henüz doğrulamamış üyeler de sayılır',
+            'Konu ve mesaj sayıları gerçek kayıtlardan hesaplanır',
+            'Alt bilgide MegaforBB ve Megabre ibaresi (MegaforBB License 1.0)',
+        ],
+        'groups' => [
+            'Düzeltme' => [
+                'Alt bilgi kartı yalnız giriş yapabilen hesapları saydığı için en son kayıt olan üyeyi atlayabiliyordu. Artık üye listesi, üye sayısı ve son üye tek tanımı kullanır: yasaklı ve kapatılmış hesaplar dışındaki tüm kayıtlı üyeler.',
+                'Konu ve mesaj sayıları zamanla kayabilen sayaçlardan değil gerçek tablolardan sayılır (2 dakikada bir).',
+                'Türkçe karakterli kullanıcı adlarında alt bilgi ve diğer sayfalardaki üye bağlantıları 404 veriyordu; düzeltildi.',
+            ],
+            'Yeni' => [
+                'Yazılım MegaforBB License 1.0 ile ücretsizdir. Alt bilgideki "MegaforBB · Megabre" ibaresi lisans gereği görünür kalmalıdır.',
+            ],
+        ],
+    ],
     '1.12.14' => [
         'date' => '2026-12-07',
         'title' => 'Kullanıcılar sayfası ve "son kayıt olan üye" düzeltmeleri',
