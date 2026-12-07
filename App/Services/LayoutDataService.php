@@ -45,29 +45,6 @@ class LayoutDataService
         return $val;
     }
 
-    /**
-     * Giriş yapabilen (yasaklı/kapatılmış/askıda değil; doğrulama zorunluysa doğrulanmış) üyeler.
-     * AuthService::login ile aynı koşul: "üye sayısı" = gerçekten giriş yapabilenler.
-     */
-    private function activeMembers()
-    {
-        $q = User::where('is_banned', 0)
-            ->whereNull('closed_at')
-            ->where(function ($w) {
-                $w->whereNull('is_suspended')->orWhere('is_suspended', 0);
-            });
-        if ((string) $this->app->getSetting('registration_require_email_verification', '0') === '1') {
-            $q->whereNotNull('email_verified_at');
-        }
-        return $q;
-    }
-
-    /** En son kayıt olandan eskiye. id sırası kayıt sırası değildir (aktarılan/birleştirilen hesaplar). */
-    private function newestMembers()
-    {
-        return $this->activeMembers()->orderByDesc('created_at')->orderByDesc('id');
-    }
-
     /** Ziyaretçi/bot penceresi: log her ziyaretçiyi saklama süresi başına BİR kez yazar; pencere bundan kısa olursa sayı yanıp söner. */
     private function presenceMinutes(): int
     {
@@ -239,9 +216,8 @@ class LayoutDataService
     }
 
     /**
-     * Footer/kenar çubuğu istatistikleri. 'forum_stats' önbellek anahtarında (HomeController ile ORTAK, stdClass) STATS_TTL saniye
-     * tutulur; konu/mesaj/üye değişince mevcut her yerde silinen aynı anahtar sayesinde anında tazelenir. Eskiden her sayfada
-     * 2 COUNT/ORDER sorgusu vardı.
+     * Footer/kenar çubuğu istatistikleri. Gerçek tablolardan sayılır (birikmeli sayaçlar zamanla kayar) ve
+     * 'forum_stats' önbellek anahtarında (HomeController ile ORTAK, stdClass) STATS_TTL saniye tutulur.
      */
     public function getStats(): object
     {
@@ -252,30 +228,11 @@ class LayoutDataService
             }
         } catch (\Throwable $e) {
         }
-        $d = (function (): array {
-            $default = ['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0, 'last_member_username' => null];
-            try {
-                $row = DB::table('forum_stats')->where('id', 1)->first();
-                if (!$row) {
-                    return $this->repairAndGetStats();
-                }
-                $totalTopics = (int) ($row->total_topics ?? 0);
-                $totalPosts = (int) ($row->total_posts ?? 0);
-                $totalMembers = (int) $this->activeMembers()->count();
-                if ($totalTopics === 0 && $totalPosts === 0 && $totalMembers > 0) {
-                    return $this->repairAndGetStats();
-                }
-                return [
-                    'total_topics' => $totalTopics,
-                    'total_posts' => $totalPosts,
-                    'total_members' => $totalMembers,
-                    'last_member_username' => $this->newestMembers()->value('username'),
-                ];
-            } catch (\Throwable $e) {
-                return $default;
-            }
-        })();
-        $obj = (object) $d;
+        try {
+            $obj = (object) $this->computeStats();
+        } catch (\Throwable $e) {
+            return (object) ['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0, 'last_member_username' => null];
+        }
         try {
             $this->app->cache()->set('forum_stats', $obj, self::STATS_TTL);
         } catch (\Throwable $e) {
@@ -283,33 +240,33 @@ class LayoutDataService
         return $obj;
     }
 
+    /** Silinmiş konudaki mesajlar sayılmaz. */
+    private function computeStats(): array
+    {
+        $last = User::listed()->newestFirst()->first(['id', 'username']);
+
+        return [
+            'total_topics' => (int) DB::table('topics')->whereNull('deleted_at')->count(),
+            'total_posts' => (int) DB::table('posts as p')
+                ->join('topics as t', 't.id', '=', 'p.topic_id')
+                ->whereNull('p.deleted_at')
+                ->whereNull('t.deleted_at')
+                ->count(),
+            'total_members' => (int) User::listed()->count(),
+            'last_member_id' => $last->id ?? null,
+            'last_member_username' => $last->username ?? null,
+        ];
+    }
+
     /**
-     * forum_stats id=1: konu/mesaj ve (footer ile uyumlu) banlı olmayan üye sayısı; silinmiş konudaki mesajlar hariç.
-     * Önbelleği temizler (forum_stats, home_categories).
+     * forum_stats id=1 satırını gerçek sayılarla günceller ve önbelleği temizler (forum_stats, home_categories).
      *
-     * @return array{total_topics:int,total_posts:int,total_members:int,last_member_username:?string}
+     * @return array{total_topics:int,total_posts:int,total_members:int,last_member_id:?int,last_member_username:?string}
      */
     public function recalculateForumStatsTotals(): array
     {
-        $totalTopics = (int) DB::table('topics')->whereNull('deleted_at')->count();
-        $totalPosts = (int) DB::table('posts as p')
-            ->join('topics as t', 't.id', '=', 'p.topic_id')
-            ->whereNull('p.deleted_at')
-            ->whereNull('t.deleted_at')
-            ->count();
-        $totalMembers = (int) $this->activeMembers()->count();
-        $lastMember = $this->newestMembers()->first(['id', 'username']);
-        DB::table('forum_stats')->updateOrInsert(
-            ['id' => 1],
-            [
-                'total_topics' => $totalTopics,
-                'total_posts' => $totalPosts,
-                'total_members' => $totalMembers,
-                'last_member_id' => $lastMember->id ?? null,
-                'last_member_username' => $lastMember->username ?? null,
-                'updated_at' => now(),
-            ]
-        );
+        $stats = $this->computeStats();
+        DB::table('forum_stats')->updateOrInsert(['id' => 1], $stats + ['updated_at' => now()]);
         try {
             $this->app->cache()->delete('forum_stats');
         } catch (\Throwable $e) {
@@ -319,25 +276,7 @@ class LayoutDataService
         } catch (\Throwable $e) {
         }
 
-        return [
-            'total_topics' => $totalTopics,
-            'total_posts' => $totalPosts,
-            'total_members' => $totalMembers,
-            'last_member_username' => $lastMember->username ?? null,
-        ];
-    }
-
-    /**
-     * forum_stats satırı yok veya sıfır (bozuk) ise gerçek sayılardan hesaplayıp tabloyu günceller ve döner.
-     * Böylece cron çalışmasa veya cache/DB sıfırlanmış olsa bile footer istatistikleri kendini toparlar.
-     */
-    private function repairAndGetStats(): array
-    {
-        try {
-            return $this->recalculateForumStatsTotals();
-        } catch (\Throwable $e) {
-            return ['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0, 'last_member_username' => null];
-        }
+        return $stats;
     }
 
     /** Engelleyen + engellenen taraftaki kullanıcı id listesi. */

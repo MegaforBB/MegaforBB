@@ -38,7 +38,7 @@ class MemberController extends BaseController
         $query = User::with('role')->withCount(['posts' => fn ($q) => $q->whereNull('deleted_at')])
             ->withCount(['topics' => fn ($q) => $q->whereNull('deleted_at')->where(fn ($q2) => $q2->whereIn('type', $this->getTopicListTypes())->orWhereNull('type'))])
             ->withSum(['posts' => fn ($q) => $q->whereNull('deleted_at')], 'like_count')
-            ->where('is_banned', 0);
+            ->listed();
         if ($search !== '') {
             $query->where('username', 'like', '%' . $search . '%');
         }
@@ -66,7 +66,7 @@ class MemberController extends BaseController
         $topPosters = User::withCount(['posts' => fn ($q) => $q->whereNull('deleted_at')])->where('is_banned', 0)
             ->having('posts_count', '>', 0)->orderByDesc('posts_count')->limit(5)->get(['id', 'username', 'avatar_path'])
             ->map(fn ($u) => (object)['id' => $u->id, 'username' => $u->username, 'avatar_path' => $u->avatar_path, 'post_count' => $u->posts_count])->all();
-        $newestMembers = User::where('is_banned', 0)->orderByDesc('created_at')->limit(5)->get(['id', 'username', 'avatar_path', 'created_at'])->map(fn ($u) => (object)['id' => $u->id, 'username' => $u->username, 'avatar_path' => $u->avatar_path, 'created_at' => $u->created_at?->format('Y-m-d H:i:s')])->all();
+        $newestMembers = User::listed()->newestFirst()->limit(5)->get(['id', 'username', 'avatar_path', 'created_at'])->map(fn ($u) => (object)['id' => $u->id, 'username' => $u->username, 'avatar_path' => $u->avatar_path, 'created_at' => $u->created_at?->format('Y-m-d H:i:s')])->all();
 
         $stats = $this->getStats();
         $recentTopics = $this->getRecentTopics();

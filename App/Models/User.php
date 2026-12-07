@@ -177,4 +177,19 @@ class User extends Model
         }
         return false;
     }
+
+    /**
+     * Kayıtlı üye: üye listesi, alt bilgi sayısı ve "son kayıt olan üye" AYNI tanımı kullanır.
+     * E-posta doğrulaması veya askıya alma kayıtlı olmayı değiştirmez; yasaklı ve kapatılmış hesaplar hariçtir.
+     */
+    public function scopeListed($query)
+    {
+        return $query->where('is_banned', 0)->whereNull('closed_at');
+    }
+
+    /** En son kayıt olandan eskiye (id sırası kayıt sırası değildir). */
+    public function scopeNewestFirst($query)
+    {
+        return $query->orderByDesc('created_at')->orderByDesc('id');
+    }
 }
