@@ -2,8 +2,9 @@
     "name": "megaforbb/forum",
     "description": "MegaforBB Forum - Premium MVC",
     "type": "project",
+    "license": "proprietary",
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.2",
         "symfony/http-foundation": "^6.4|^7.0",
         "symfony/dotenv": "^6.4|^7.0",
         "symfony/security-csrf": "^6.4|^7.0",
@@ -19,6 +20,11 @@
         "intervention/image": "^3.11",
         "filp/whoops": "^2.18",
         "monolog/monolog": "^3.10"
+    },
+    "conflict": {
+        "guzzlehttp/guzzle": ">=8",
+        "guzzlehttp/psr7": ">=3",
+        "guzzlehttp/promises": ">=3"
     },
     "require-dev": {
         "squizlabs/php_codesniffer": "^4.0",
@@ -42,7 +48,7 @@
     "config": {
         "vendor-dir": "Library/vendor",
         "optimize-autoloader": true,
-        "platform": { "php": "8.3.26" },
+        "platform": { "php": "8.2.0" },
         "allow-plugins": { "php-http/discovery": true }
     },
     "minimum-stability": "stable"
