@@ -1,0 +1,59 @@
+{% extends 'moderation/base.html.twig' %}
+{% block mod_content %}
+<h1 class="text-xl font-semibold mb-4">{{ core__('modlog.title') }}</h1>
+<form method="get" action="{{ core_url('moderation/log') }}" class="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6 text-sm">
+  <select name="action" aria-label="{{ core__('modlog.f_action')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">
+    <option value="">{{ core__('modlog.f_action') }}</option>
+    {% for a in actions %}{% set lbl = core__('modlog.act.' ~ a) %}<option value="{{ a }}"{{ filters.action == a ? ' selected' }}>{{ lbl != 'modlog.act.' ~ a ? lbl : a }}</option>{% endfor %}
+  </select>
+  {% if canFilterMod %}<input type="text" name="mod" value="{{ filters.mod }}" placeholder="{{ core__('modlog.f_mod')|e('html_attr') }}" aria-label="{{ core__('modlog.f_mod')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">{% endif %}
+  <input type="text" name="target" value="{{ filters.target }}" placeholder="{{ core__('modlog.f_target')|e('html_attr') }}" aria-label="{{ core__('modlog.f_target')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">
+  <select name="forum" aria-label="{{ core__('modlog.f_forum')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">
+    <option value="">{{ core__('modlog.f_forum') }}</option>
+    {% for fid, fname in forumOptions %}<option value="{{ fid }}"{{ filters.forum == fid ? ' selected' }}>{{ fname }}</option>{% endfor %}
+  </select>
+  <input type="date" name="from" value="{{ filters.from }}" aria-label="{{ core__('modlog.f_from')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">
+  <input type="date" name="to" value="{{ filters.to }}" aria-label="{{ core__('modlog.f_to')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5">
+  <div class="flex gap-2 sm:col-span-3 lg:col-span-6">
+    <button type="submit" class="rounded border border-gray-300 bg-white px-3 py-1.5 font-medium hover:bg-gray-50">{{ core__('modlog.filter') }}</button>
+    <a href="{{ core_url('moderation/log') }}" class="px-3 py-1.5 text-gray-600 hover:underline">{{ core__('modlog.reset') }}</a>
+  </div>
+</form>
+
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-x-auto">
+<table class="min-w-full text-sm">
+  <thead class="bg-gray-50 text-left text-gray-600"><tr>
+    <th class="px-3 py-2">{{ core__('modlog.col_date') }}</th><th class="px-3 py-2">{{ core__('modlog.col_mod') }}</th>
+    <th class="px-3 py-2">{{ core__('modlog.col_action') }}</th><th class="px-3 py-2">{{ core__('modlog.col_target') }}</th>
+    <th class="px-3 py-2">{{ core__('modlog.col_forum') }}</th><th class="px-3 py-2">{{ core__('modlog.col_reason') }}</th>
+  </tr></thead>
+  <tbody class="divide-y divide-gray-100">
+  {% for l in logs %}
+    {% set label = core__('modlog.act.' ~ l.action) %}
+    <tr>
+      <td class="px-3 py-2 whitespace-nowrap">{{ l.created_at ? l.created_at|date('Y-m-d H:i') : '' }}</td>
+      <td class="px-3 py-2">{{ core_e(l.actor ?? '—') }}</td>
+      <td class="px-3 py-2">{{ label != 'modlog.act.' ~ l.action ? label : l.action }}</td>
+      <td class="px-3 py-2">
+        {% if l.user %}<a class="text-blue-700 hover:underline" href="{{ core_url('moderation/log') }}?target={{ l.user|url_encode }}">{{ core_e(l.user) }}</a>{% endif %}
+        {% if l.target_type %}<span class="text-gray-500">{{ l.target_type }}#{{ l.target_id }}</span>{% endif %}
+        {% if l.ip %}<div class="text-xs text-gray-500">{{ core_e(l.ip) }}</div>{% endif %}
+      </td>
+      <td class="px-3 py-2">{{ core_e(l.forum ?? '') }}</td>
+      <td class="px-3 py-2">{{ core_e(l.reason ?? '') }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="px-3 py-6 text-center text-gray-500">{{ core__('modlog.empty') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-4 flex items-center gap-3 text-sm" aria-label="{{ core__('modlog.pagination')|e('html_attr') }}">
+  {% if page > 1 %}<a class="hover:underline" href="?{{ query|merge({page: page - 1})|url_encode }}">‹ {{ core__('modlog.prev') }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }} ({{ total }})</span>
+  {% if page < pages %}<a class="hover:underline" href="?{{ query|merge({page: page + 1})|url_encode }}">{{ core__('modlog.next') }} ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

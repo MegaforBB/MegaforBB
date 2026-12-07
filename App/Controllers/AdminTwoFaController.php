@@ -50,13 +50,25 @@ class AdminTwoFaController extends AdminController
             $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/twofa'));
             return '';
         }
+        // Deneme sınırı: 15 dk içinde 5 yanlış cevaptan sonra kilit (kullanıcı başına, önbellekte).
+        $cache = $this->app->cache();
+        $failKey = 'admin2fa:fail:' . (int) $user->id;
+        $fails = array_values(array_filter((array) ($cache->get($failKey) ?? []), fn ($t) => (int) $t > time() - 900));
+        if (count($fails) >= 5) {
+            \Forecor\Core\SessionManager::get()->getFlashBag()->set('twofa_error', lang('security.block_message_default'));
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/twofa'));
+            return '';
+        }
         $answer = trim((string) ($_POST['answer'] ?? ''));
         $hash = $user->admin_twofa_answer_hash ?? '';
         if ($hash === '' || !password_verify($answer, $hash)) {
+            $fails[] = time();
+            $cache->set($failKey, $fails, 900);
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('twofa_error', lang('admin.twofa.wrong_answer'));
             $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/twofa'));
             return '';
         }
+        $cache->set($failKey, [], 900);
         \Forecor\Core\SessionManager::get()->set('admin_2fa_verified_user_id', (int) $user->id);
         $this->redirect(core_url(env('ADMIN_PATH', 'admin')));
         return '';
@@ -65,6 +77,7 @@ class AdminTwoFaController extends AdminController
     /** 2FA ayarları sayfası (soru + cevap belirle) */
     public function settingsForm(): string
     {
+        $this->requireTwoFaVerified();
         $user = $this->app->auth()->user();
         return $this->view('security/twofa', [
             'pageTitle' => lang('admin.twofa.settings_title'),
@@ -76,6 +89,7 @@ class AdminTwoFaController extends AdminController
     /** 2FA ayarlarını kaydet */
     public function settingsUpdate(): string
     {
+        $this->requireTwoFaVerified();
         if (!core_csrf_valid('admin_security', (string) ($_POST['_token'] ?? ''))) {
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('error', lang('common.invalid_csrf'));
             $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/security/twofa'));

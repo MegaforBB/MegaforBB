@@ -9,7 +9,7 @@
   <h3 class="ips-profile-card__title">{{ core__('member.profile_card_title') }}</h3>
 
   {% if u.bio is not empty %}
-  <div class="ips-profile-card__bio">{{ u.bio|e('html')|replace({"\r\n": "<br>", "\n": "<br>", "\r": "<br>"})|raw }}</div>
+  <div class="ips-profile-card__bio">{{ u.bio|e|nl2br }}</div>
   {% endif %}
 
   {% include 'partials/profile_about_sidebar.html.twig' with {

@@ -1,0 +1,53 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+<div class="page-header d-print-none"><div class="container-xl">
+    <h2 class="page-title">{{ lang('admin.style.title') }} <span class="badge bg-blue-lt ms-2">{{ theme }}</span></h2>
+    <div class="text-muted mt-1">{{ lang('admin.style.intro') }}</div>
+</div></div>
+<div class="page-body"><div class="container-xl">
+    {% if flashOk %}<div class="alert alert-success" role="status">{{ flashOk }}</div>{% endif %}
+    {% if groups is empty %}
+        <div class="alert alert-warning">{{ lang('admin.style.none') }}</div>
+    {% else %}
+    <form method="post" action="{{ core_url(adminPath ~ '/themes/properties') }}">
+        {{ csrf|raw }}
+        {% for g, items in groups %}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.style.g.' ~ g) }}</h3></div>
+            <div class="list-group list-group-flush">
+            {% for p in items %}
+                <div class="list-group-item d-flex align-items-center gap-3 flex-wrap">
+                    <div class="flex-fill">
+                        <div class="fw-medium">{{ p.label[locale] ?? p.label.tr ?? p.var }}</div>
+                        <code class="text-muted small">{{ p.var }}</code>
+                    </div>
+                    {% if p.type == 'color' %}
+                    <input type="color" class="form-control form-control-color" value="{{ p.value[:7] }}" data-link="{{ p.var }}" aria-label="{{ (p.label[locale] ?? p.var)|e('html_attr') }}">
+                    {% endif %}
+                    <input type="text" class="form-control w-auto" style="min-width:210px" name="p[{{ p.var }}]" id="f-{{ p.var }}" value="{{ p.value }}" data-default="{{ p.default }}" autocomplete="off">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-reset="{{ p.var }}">{{ lang('admin.style.reset_one') }}</button>
+                </div>
+            {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit">{{ lang('admin.common.save') }}</button>
+        <button class="btn btn-outline-danger" type="submit" name="action" value="reset" onclick="return confirm({{ lang('admin.style.reset_confirm')|json_encode|raw }})">{{ lang('admin.style.reset_all') }}</button>
+    </form>
+    {% endif %}
+</div></div>
+<script>
+(function () {
+  document.querySelectorAll('[data-link]').forEach(function (c) {
+    var t = document.getElementById('f-' + c.dataset.link);
+    c.addEventListener('input', function () { t.value = c.value; });
+    t.addEventListener('input', function () { if (/^#[0-9a-f]{6}/i.test(t.value)) c.value = t.value.slice(0, 7); });
+  });
+  document.querySelectorAll('[data-reset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById('f-' + b.dataset.reset); t.value = t.dataset.default; t.dispatchEvent(new Event('input'));
+    });
+  });
+})();
+</script>
+{% endblock %}

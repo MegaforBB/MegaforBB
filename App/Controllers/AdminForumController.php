@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\Category;
+use App\Models\ContentPermission;
 use App\Models\Forum;
+use App\Models\PermissionDefinition;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Moderation\ModLogService;
+use App\Services\Moderation\ModPermissionService;
+use Illuminate\Database\Capsule\Manager as DB;
 use App\Models\Prefix;
 use App\Services\TopicPrefixScopeService;
 use Forecor\Core\Str;
@@ -39,6 +46,10 @@ class AdminForumController extends AdminController
 
     public function storeCategory(): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $name = $_POST['name'] ?? '';
         $description = $_POST['description'] ?? '';
         $sort_order = (int) ($_POST['sort_order'] ?? 0);
@@ -80,6 +91,10 @@ class AdminForumController extends AdminController
 
     public function updateCategory(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $category = Category::findOrFail((int) $id);
 
         $name = $_POST['name'] ?? '';
@@ -106,6 +121,10 @@ class AdminForumController extends AdminController
 
     public function deleteCategory(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $category = Category::findOrFail((int) $id);
         TopicPrefixScopeService::syncCategoryPrefixes((int) $category->id, []);
         $category->delete();
@@ -135,6 +154,10 @@ class AdminForumController extends AdminController
 
     public function storeForum(): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $name = $_POST['name'] ?? '';
         $baseSlug = Str::slug($name);
         $slug = $this->ensureUniqueForumSlug($baseSlug, null);
@@ -182,6 +205,9 @@ class AdminForumController extends AdminController
             'allPrefixes' => Prefix::orderBy('sort_order')->orderBy('id')->get(),
             'forumPrefixIds' => TopicPrefixScopeService::forumPrefixIds((int) $forum->id),
         ];
+        if (ModPermissionService::isAdmin($this->app->auth()->user())) {
+            $data += $this->modTabData($forum);
+        }
         $data['admin_forum_form_extra'] = $this->app->hooks()->doAction('admin.forum.form_extra', $forum);
 
         return $this->view('forums/forum_form', $data);
@@ -189,7 +215,15 @@ class AdminForumController extends AdminController
 
     public function updateForum(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $forum = Forum::findOrFail((int) $id);
+        if (isset($_POST['_mod_perms'])) { // "Moderatörler / Forum izinleri" sekmesi (ayrı form, aynı route + CSRF)
+            $this->saveModPerms($forum);
+            return;
+        }
 
         $name = $_POST['name'] ?? '';
         $forum->name = $name;
@@ -223,8 +257,105 @@ class AdminForumController extends AdminController
         $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
     }
 
+    /** Moderatör sekmesi: mod.* tanımları, rol/kullanıcı satırları ve mevcut content_permissions değerleri. */
+    private function modTabData(Forum $forum): array
+    {
+        $defs = PermissionDefinition::where('key', 'like', 'mod.%')->orderBy('group')->orderBy('key')->get();
+        $ids = $defs->pluck('id')->all();
+        $cells = [];
+        $userIds = [];
+        foreach (ContentPermission::where('content_type', Forum::class)->where('content_id', $forum->id)->whereIn('permission_id', $ids)->get() as $r) {
+            $sk = $r->user_id !== null ? 'user:' . (int) $r->user_id : 'role:' . (int) $r->role_id;
+            $cells[$sk][(int) $r->permission_id] = $r->value ? 1 : 0;
+            if ($r->user_id !== null) {
+                $userIds[] = (int) $r->user_id;
+            }
+        }
+        $groups = [];
+        foreach ($defs as $d) {
+            $groups[(string) $d->group][] = $d;
+        }
+        return [
+            'modDefGroups' => $groups,
+            'modRoles' => Role::where('id', '!=', 1)->orderBy('sort_order')->get(),
+            'modUsers' => $userIds ? User::whereIn('id', array_unique($userIds))->orderBy('username')->get(['id', 'username']) : [],
+            'modCells' => $cells,
+            'modSaved' => !empty($_GET['mods_saved']),
+        ];
+    }
+
+    private function saveModPerms(Forum $forum): void
+    {
+        $actor = $this->app->auth()->user();
+        if (!ModPermissionService::isAdmin($actor)) {
+            ModLogService::denied($actor, 'forum_perm_edit', 'forum', (int) $forum->id, (int) $forum->id);
+            $this->forbidden();
+        }
+        $modIds = array_flip(PermissionDefinition::where('key', 'like', 'mod.%')->pluck('id')->map(fn ($v) => (int) $v)->all());
+        $keys = PermissionDefinition::pluck('key', 'id')->all();
+
+        // Gönderilen satırlar: cp[role:ID|user:ID][permId] = ''|'1'|'0'
+        $submitted = [];
+        foreach ((array) ($_POST['cp'] ?? []) as $subject => $cells) {
+            if (is_string($subject) && preg_match('/^(role|user):\d+$/', $subject) && is_array($cells)) {
+                $submitted[$subject] = $cells;
+            }
+        }
+        // Yeni kullanıcı satırı
+        $newName = trim((string) ($_POST['new_user'] ?? ''));
+        if ($newName !== '') {
+            $nu = User::where('username', $newName)->first();
+            if ($nu && (int) $nu->role_id !== 1) {
+                $submitted['user:' . (int) $nu->id] = (array) ($_POST['cp_new'] ?? []);
+            }
+        }
+
+        $validRoles = Role::where('id', '!=', 1)->pluck('id')->map(fn ($v) => (int) $v)->all();
+        DB::connection()->transaction(function () use ($forum, $submitted, $modIds, $keys, $validRoles, $actor) {
+            foreach ($submitted as $subject => $cells) {
+                [$type, $sid] = explode(':', $subject);
+                $sid = (int) $sid;
+                if ($type === 'role' ? !in_array($sid, $validRoles, true) : !User::where('id', $sid)->where('role_id', '!=', 1)->exists()) {
+                    continue;
+                }
+                $col = $type === 'role' ? 'role_id' : 'user_id';
+                $base = ContentPermission::where('content_type', Forum::class)->where('content_id', $forum->id)->where($col, $sid);
+                $old = (clone $base)->whereIn('permission_id', array_keys($modIds))->pluck('value', 'permission_id')->map(fn ($v) => (int) $v)->all();
+                $new = [];
+                foreach ($cells as $pid => $val) {
+                    if (isset($modIds[(int) $pid]) && ($val === '1' || $val === '0')) {
+                        $new[(int) $pid] = (int) $val;
+                    }
+                }
+                if ($old === $new) {
+                    continue;
+                }
+                (clone $base)->whereIn('permission_id', array_keys($modIds))->delete();
+                foreach ($new as $pid => $val) {
+                    ContentPermission::create([
+                        'role_id' => $type === 'role' ? $sid : null, 'user_id' => $type === 'user' ? $sid : null,
+                        'permission_id' => $pid, 'content_type' => Forum::class, 'content_id' => (int) $forum->id, 'value' => $val,
+                    ]);
+                }
+                $diff = [];
+                foreach ($old + $new as $pid => $_) {
+                    if (($old[$pid] ?? null) !== ($new[$pid] ?? null)) {
+                        $diff[$keys[$pid] ?? (string) $pid] = [$old[$pid] ?? null, $new[$pid] ?? null];
+                    }
+                }
+                ModLogService::record($actor, 'permission_changed', 'forum', (int) $forum->id, (int) $forum->id, null, $type === 'user' ? $sid : null, null, ['subject' => $subject, 'changes' => $diff]);
+            }
+        });
+        ModPermissionService::flush();
+        $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums/edit/' . $forum->id . '?mods_saved=1#forum-moderators'));
+    }
+
     public function deleteForum(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/forums'));
+            return;
+        }
         $forum = Forum::findOrFail((int) $id);
         TopicPrefixScopeService::syncForumPrefixes((int) $forum->id, []);
         $forum->delete();

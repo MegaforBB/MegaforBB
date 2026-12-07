@@ -1,0 +1,53 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'bans' %}
+
+{% block mod_title %}{{ core__('mw.title_ban_form') }}{% endblock %}
+
+{% block mod_content %}
+<div class="max-w-xl">
+  {% if editMode %}
+  <div class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+    {{ core__('mw.current_ban') }} — {{ core_e(ban.username) }}{% if ban.banned_by %} ({{ core_e(ban.banned_by) }}){% endif %}
+  </div>
+  {% endif %}
+
+  <form method="post" action="{{ editMode ? core_url('moderation/bans/' ~ ban.id ~ '/edit') : core_url('moderation/bans/issue') }}" class="space-y-4 rounded-lg bg-white p-4 shadow-sm ring-1 ring-gray-200">
+    {{ core_csrf_field('mod_ban')|raw }}
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="b-user">{{ core__('mw.f_user') }}</label>
+      {% if editMode %}
+      <input type="hidden" name="user_id" value="{{ ban.user_id }}">
+      <input id="b-user" type="text" value="{{ ban.username }}" disabled class="mt-1 block w-full rounded border border-gray-200 bg-gray-50 px-2 py-1.5 text-sm text-gray-600">
+      {% else %}
+      <div class="mt-1 flex items-center gap-2">
+        <input id="b-user" type="text" name="username" value="{{ ban ? ban.username : '' }}" placeholder="{{ core__('mw.f_username')|e('html_attr') }}" autocomplete="off" class="block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+        <input type="hidden" name="user_id" value="{{ ban ? ban.user_id : '' }}">
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="b-reason">{{ core__('mw.f_reason') }}</label>
+      <textarea id="b-reason" name="reason" rows="3" maxlength="500" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">{{ editMode ? ban.reason : '' }}</textarea>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="b-public">{{ core__('mw.f_public_reason') }}</label>
+      <input id="b-public" type="text" name="public_reason" maxlength="255" value="{{ editMode ? (ban.public_reason ?? '') : '' }}" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+      <p class="mt-1 text-xs text-gray-500">{{ core__('mw.f_public_hint') }}</p>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="b-expiry">{{ core__('mw.col_expires') }}</label>
+      <input id="b-expiry" type="date" name="expires_at" value="{{ editMode ? (ban.expires_at ?? '') : '' }}" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+      <p class="mt-1 text-xs text-gray-500">{{ core__('mw.f_expiry_keep') }}</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="submit" class="rounded bg-[#1a252f] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f1720]">{{ editMode ? core__('mw.f_save') : core__('mw.f_submit_ban') }}</button>
+      <a href="{{ core_url('moderation/bans') }}" class="px-3 py-2 text-sm text-gray-600 hover:underline">{{ core__('mw.f_cancel') }}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

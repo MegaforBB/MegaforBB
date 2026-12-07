@@ -28,6 +28,11 @@ class UploadsServeController
             $this->send404();
             return;
         }
+        // Ekler yalnız yetki denetimli /attachment/{id}/download ile iner (burada ACL yok).
+        if (stripos($path, 'attachments/') === 0) {
+            $this->send404();
+            return;
+        }
         $basePath = $this->app->getBasePath();
         $root = trim(str_replace('\\', '/', (string) Setting::getValue('storage_local_path', 'uploads')), '/');
         if ($root === '' || preg_match('#\.\.|/\.\.#', $root)) {

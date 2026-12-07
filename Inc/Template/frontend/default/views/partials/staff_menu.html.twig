@@ -1,0 +1,50 @@
+{#
+  Personel menüsü: yalnız yönetici/moderatörlerde görünür. Üstte renkli çubuk yerine başlıkta tek düğme (açılır menü).
+    canAccessModCp -> Moderatör paneli, modNav.reports / modNav.approvals -> Mod CP sayfaları, canAccessPanel -> Admin panel
+  Hiçbir bağlantı görünmüyorsa düğme çizilmez.
+#}
+{% set adminPath = env('ADMIN_PATH', 'admin') %}
+{% set canCp = canAccessModCp ?? false %}
+{% set canAdmin = canAccessPanel ?? false %}
+{% set nav = modNav ?? {} %}
+{% set pendingReports = staffPendingReports ?? 0 %}
+{% set pendingApprovals = staffPendingApprovals ?? 0 %}
+{% set pendingTotal = pendingReports + pendingApprovals + (staffPendingContent ?? 0) %}
+{% set showReports = canCp and (nav.reports ?? false) %}
+{% set showApprovals = canCp and (nav.approvals ?? false) %}
+{% if canCp or canAdmin or showReports or showApprovals %}
+<div class="relative mr-1" x-data="{ staffOpen: false }" @keydown.escape.window="staffOpen = false">
+  <button type="button" class="relative inline-flex items-center justify-center h-10 w-10 rounded-md border border-white/40 text-white hover:bg-white hover:text-[#1a252f] transition-colors" @click.stop="staffOpen = !staffOpen" aria-haspopup="true" :aria-expanded="staffOpen ? 'true' : 'false'" aria-label="{{ core__('mod.tools_title')|e('html_attr') }}" title="{{ core__('mod.tools_title')|e('html_attr') }}">
+    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+    {% if pendingTotal > 0 %}<span class="mfbb-badge mfbb-badge--corner" aria-hidden="true">{{ pendingTotal > 99 ? '99+' : pendingTotal }}</span>{% endif %}
+  </button>
+  <div data-mfbb-dropdown class="absolute right-0 mt-2 w-64 bg-white text-[#1a252f] border border-gray-200 rounded-lg shadow-lg z-50 overflow-hidden" x-show="staffOpen" x-cloak style="display: none; min-width: 15rem; white-space: nowrap;" @click.outside="staffOpen = false">
+    <div class="px-4 py-2.5 border-b border-gray-200 font-semibold text-gray-800 text-sm">{{ core__('mod.tools_title') }}</div>
+    <div class="py-1">
+      {% if canCp %}
+      <a href="{{ core_url('moderation') }}" class="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-gray-50">
+        <span class="inline-flex items-center gap-2"><i class="fa-solid fa-gauge-high w-4 text-center" aria-hidden="true"></i> {{ core__('mod.cp_link') }}</span>
+        {% if pendingTotal > 0 %}<span class="mfbb-badge">{{ pendingTotal > 99 ? '99+' : pendingTotal }}</span>{% endif %}
+      </a>
+      {% endif %}
+      {% if showApprovals %}
+      <a href="{{ core_url('moderation/approvals') }}" class="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-gray-50">
+        <span class="inline-flex items-center gap-2"><i class="fa-solid fa-user-check w-4 text-center" aria-hidden="true"></i> {{ core__('mod.approvals_link') }}</span>
+        {% if pendingApprovals > 0 %}<span class="mfbb-badge">{{ pendingApprovals > 99 ? '99+' : pendingApprovals }}</span>{% endif %}
+      </a>
+      {% endif %}
+      {% if showReports %}
+      <a href="{{ core_url('moderation/reports') }}" class="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-gray-50">
+        <span class="inline-flex items-center gap-2"><i class="fa-solid fa-flag w-4 text-center" aria-hidden="true"></i> {{ core__('mod.reports_link') }}</span>
+        {% if pendingReports > 0 %}<span class="mfbb-badge">{{ pendingReports > 99 ? '99+' : pendingReports }}</span>{% endif %}
+      </a>
+      {% endif %}
+      {% if canAdmin %}
+      <a href="{{ core_url(adminPath) }}" class="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-gray-50">
+        <span class="inline-flex items-center gap-2"><i class="fa-solid fa-cog w-4 text-center" aria-hidden="true"></i> {{ core__('mod.admin_panel') }}</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}

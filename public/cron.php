@@ -58,7 +58,7 @@ if (PHP_SAPI === 'cli' && isset($argv)) {
 }
 
 $isWeb = (PHP_SAPI !== 'cli');
-if ($isWeb && ($expectedToken === '' || $providedToken !== $expectedToken)) {
+if ($isWeb && ($expectedToken === '' || !is_string($providedToken) || !hash_equals($expectedToken, $providedToken))) {
     http_response_code(403);
     die("Cron Token Gecersiz veya Eksik.\n");
 }
@@ -197,8 +197,7 @@ try {
     }
 
     try {
-        $versionCheckUrl = core_config('app.version_check_url', \App\Version::DEFAULT_VERSION_CHECK_URL);
-        $versionSvc = new \App\Services\VersionCheckService($versionCheckUrl);
+        $versionSvc = new \App\Services\VersionCheckService();
         $versionResult = $versionSvc->runCheck();
         if ($versionResult['success']) {
             $reports[] = "8. Surum kontrolu: " . $versionResult['message'];
@@ -240,6 +239,18 @@ try {
         }
     } catch (\Throwable $e) {
         $reports[] = '10. Uzak Takip: HATA - ' . $e->getMessage();
+    }
+
+    // ── 11. Süresi dolan yasakları otomatik kaldır (Mod CP BanService) ──
+    try {
+        if (class_exists(\App\Services\Moderation\BanService::class)) {
+            $lifted = \App\Services\Moderation\BanService::expireDue();
+            $reports[] = '11. Sure dolan yasaklar: ' . $lifted . ' kullanici acildi.';
+        } else {
+            $reports[] = '11. Sure dolan yasaklar: BanService yok, atlandi.';
+        }
+    } catch (\Throwable $e) {
+        $reports[] = '11. Sure dolan yasaklar: HATA - ' . $e->getMessage();
     }
 
 } catch (\Throwable $e) {

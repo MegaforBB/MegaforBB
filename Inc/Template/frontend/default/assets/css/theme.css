@@ -14,10 +14,16 @@
   --mfbb-forum-bg: #edf2f7;
   --mfbb-forum-surface: #ffffff;
   --mfbb-forum-ink: #111827;
-  --mfbb-forum-muted: #64748b;
+  --mfbb-forum-muted: #586579;
   --mfbb-forum-accent: #105289;
   --mfbb-forum-border: #d9e2ec;
   --mfbb-forum-rail: #105289;
+  --mfbb-text-xs: 0.75rem;
+  --z-sticky: 30;
+  --z-dropdown: 9990;
+  --z-modal: 9999;
+  --z-toast: 10050;
+  color-scheme: light;
 }
 
 body.mfbb-layout-forum {
@@ -658,69 +664,23 @@ blockquote[data-author] strong:first-child,
 }
 
 /* Admin index sayfası (themes/default/admin/index.php) */
-body.admin-page {
-  font-family: sans-serif;
-  background: #f0f0f0;
-  margin: 0;
-  padding: 20px;
-}
 
-.admin-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  background: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-}
 
-.admin-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 20px;
-  margin-bottom: 20px;
-}
 
-.admin-menu a {
-  margin-right: 15px;
-  text-decoration: none;
-  color: #333;
-  font-weight: bold;
-}
 
-.admin-menu a:hover {
-  color: #007bff;
-}
 
-.admin-container .alert {
-  background: #d4edda;
-  color: #155724;
-  padding: 15px;
-  border-radius: 4px;
-  margin-bottom: 20px;
-}
+
+
+
+
+
+
 
 /* Tema ana rengi – base.html.twig'deki --primary-color (varsayılan #206bc4) */
 .text-primary { color: var(--primary-color, #206bc4); }
 .hover\:text-primary:hover { color: var(--primary-color, #206bc4); }
 .group:hover .group-hover\:text-primary { color: var(--primary-color, #206bc4); }
 
-/* Portal tab butonları – data-[active=true] Tailwind CDN parse hatası verdiği için theme.css'te */
-.portal-tab-btn {
-  border-bottom: 2px solid transparent;
-}
-
-.portal-tab-btn:hover {
-  color: #1a252f;
-  border-color: #d1d5db;
-}
-
-.portal-tab-btn[data-active="true"] {
-  border-color: var(--primary-color, #206bc4);
-  color: var(--primary-color, #206bc4);
-}
 
 /* Duyuru badge stilleri (header + forum bölümü) */
 .announcement-badge-info {
@@ -1005,19 +965,7 @@ body.admin-page {
   /* ── Sayfalama kompakt ── */
   .flex.items-center.gap-1 a[class*="px-2"] {
     padding: 0.25rem 0.5rem;
-    font-size: 0.6875rem;
-  }
-
-  /* ── Son olaylar kartı ── */
-  .son-olaylar-card {
-    min-height: 280px !important;
-    max-height: none !important;
-  }
-
-  .son-olaylar-card .portal-tab-btn {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.75rem;
-    white-space: nowrap;
+    font-size: var(--mfbb-text-xs);
   }
 
   /* ── Admin panel: Summernote editör mobil uyumu ── */
@@ -1064,7 +1012,7 @@ body.admin-page {
   footer [class*="inline-flex"][class*="flex-wrap"] {
     text-align: center;
     padding: 0.5rem 1rem;
-    font-size: 0.6875rem;
+    font-size: var(--mfbb-text-xs);
   }
 
   /* ── Lightbox mobilde ── */
@@ -1170,7 +1118,7 @@ body.admin-page {
     right: 0.5rem;
     left: auto;
     top: auto;
-    z-index: 9999;
+    z-index: var(--z-modal);
     max-width: calc(100vw - 1rem);
   }
 
@@ -1208,9 +1156,6 @@ body.admin-page {
 
 /* ── Tablet (768px - 1023px) ── */
 @media (min-width: 768px) and (max-width: 1023px) {
-  .son-olaylar-card {
-    max-height: 480px !important;
-  }
 
   /* IPS Forum blokları tablette */
   .ips-forum-info {
@@ -1225,11 +1170,6 @@ body.admin-page {
 @media (max-width: 374px) {
   #header-bar {
     padding: 0.5rem 0;
-  }
-
-  .portal-tab-btn {
-    padding: 0.375rem 0.5rem !important;
-    font-size: 0.6875rem !important;
   }
 
   .prose,
@@ -1261,23 +1201,6 @@ body.admin-page {
   }
 }
 
-/* ── Tab scrollbar gizle ── */
-.son-olaylar-card > div:first-child {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.son-olaylar-card > div:first-child::-webkit-scrollbar {
-  display: none;
-}
-
-.son-olaylar-card nav[role="tablist"] {
-  scrollbar-width: none;
-}
-
-.son-olaylar-card nav[role="tablist"]::-webkit-scrollbar {
-  display: none;
-}
 
 /* Panel içi scrollbar gizle */
 .portal-tab-panels,
@@ -1352,7 +1275,7 @@ body.admin-page {
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 30;
+  z-index: var(--z-sticky);
   background: rgba(255, 255, 255, 0.48);
   border: 1px solid rgba(229, 231, 235, 0.65);
   border-radius: 0.625rem;
@@ -1659,7 +1582,7 @@ body.admin-page {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--mfbb-text-xs);
 }
 
 .ips-profile__identity {
@@ -1669,7 +1592,7 @@ body.admin-page {
 
 .ips-profile__banned {
   display: inline-block;
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 700;
   text-transform: uppercase;
   color: #b91c1c;
@@ -1699,7 +1622,7 @@ body.admin-page {
 .ips-profile__realname {
   margin: 3px 0 0;
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-profile__badges {
@@ -1901,18 +1824,18 @@ a.ips-profile-stat-card:hover {
 
 .ips-profile-stat-card__label {
   margin-top: 4px;
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 /* Profil ziyaretçi modal */
 .ips-profile-modal {
   position: fixed;
   inset: 0;
-  z-index: 9990;
+  z-index: var(--z-dropdown);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1987,7 +1910,7 @@ a.ips-profile-stat-card:hover {
 .ips-profile-modal__loading {
   padding: 24px;
   text-align: center;
-  color: #94a3b8;
+  color: #64748b;
   font-size: 0.875rem;
 }
 
@@ -2029,14 +1952,14 @@ a.ips-profile-stat-card:hover {
 
 .ips-profile-viewer-row__meta {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   margin-top: 2px;
 }
 
 .ips-profile-group-badge {
   display: inline-block;
   padding: 3px 10px;
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2169,11 +2092,11 @@ a.ips-profile-stat-card:hover {
 
 .ips-profile-stats__label {
   display: block;
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94a3b8;
+  color: #64748b;
   margin-top: 2px;
 }
 
@@ -2214,7 +2137,7 @@ a.ips-profile-stat-card:hover {
 .ips-profile-tabs__count {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: #64748b;
   background: #f1f5f9;
   padding: 1px 6px;
   border-radius: 10px;
@@ -2356,7 +2279,7 @@ a.ips-profile-stat-mini__chip:hover {
   border-color: #cbd5e1;
 }
 
-.ips-profile-stat-mini__chip i { font-size: 0.6875rem; }
+.ips-profile-stat-mini__chip i { font-size: var(--mfbb-text-xs); }
 .ips-profile-stat-mini__chip--content i { color: #4338ca; }
 .ips-profile-stat-mini__chip--topics i { color: #1d4ed8; }
 .ips-profile-stat-mini__chip--posts i { color: #475569; }
@@ -2384,7 +2307,7 @@ a.ips-profile-stat-mini__chip:hover {
 .ips-profile-card__fact dt {
   margin: 0;
   font-weight: 600;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-profile-card__fact dd {
@@ -2464,7 +2387,7 @@ a.ips-profile-stat-mini__chip:hover {
 .ips-stream__empty {
   text-align: center;
   padding: 48px 20px;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-stream__empty i {
@@ -2537,7 +2460,7 @@ a.ips-profile-stat-mini__chip:hover {
   display: block;
   margin-top: 2px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-stream-item__title {
@@ -2618,54 +2541,21 @@ a.ips-profile-stat-mini__chip:hover {
 }
 
 /* Birleşik içerik alanı */
-.ips-profile-content {
-  background: #fff;
-}
 
-.ips-profile-content--section {
-  border-top: 1px solid #e2e8f0;
-}
 
-.ips-profile-content__section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px 24px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fafbfc;
-}
 
-.ips-profile-content__section-title {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #1e293b;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.ips-profile-content__section-link {
-  font-size: 0.8125rem;
-  color: var(--mfbb-forum-accent);
-  text-decoration: none;
-}
 
-.ips-profile-content__section-link:hover {
-  text-decoration: underline;
-}
 
-.ips-profile-content__section-body {
-  padding: 16px 24px 20px;
-}
 
-.ips-profile-content__desc {
-  margin: 0 0 12px;
-  font-size: 0.8125rem;
-  color: #64748b;
-}
+
+
+
+
+
+
+
+
 
 /* Etkinlik filtreleri */
 .ips-activity-filters {
@@ -2795,13 +2685,7 @@ button.ips-activity-filters__chip {
 }
 
 /* İçerik gövdesi — eski 2 sütun (geriye uyumluluk) */
-.ips-profile-body {
-  display: grid;
-  grid-template-columns: 1fr 300px;
-  gap: 0;
-  background: #fff;
-  border-top: 1px solid #e2e8f0;
-}
+
 
 @media (max-width: 960px) {
   .ips-profile-body {
@@ -2809,17 +2693,9 @@ button.ips-activity-filters__chip {
   }
 }
 
-.ips-profile-body__main {
-  padding: 16px;
-  min-width: 0;
-}
 
-.ips-profile-body__sidebar {
-  padding: 16px;
-  background: #fff;
-  border-left: 1px solid #e2e8f0;
-  min-width: 0;
-}
+
+
 
 @media (max-width: 960px) {
   .ips-profile-body__sidebar {
@@ -2829,195 +2705,61 @@ button.ips-activity-filters__chip {
 }
 
 /* İçerik kartları */
-.ips-profile-content-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
-  margin-bottom: 16px;
-  overflow: hidden;
-}
 
-.ips-profile-content-card--full {
-  margin: 16px;
-  border-radius: 4px;
-}
 
-.ips-profile-content-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px 16px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fafbfc;
-}
 
-.ips-profile-content-card__title {
-  margin: 0;
-  padding: 14px 16px;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #1e293b;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fafbfc;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.ips-profile-content-card__head .ips-profile-content-card__title {
-  padding: 0;
-  border: none;
-  background: transparent;
-}
 
-.ips-profile-content-card__link {
-  font-size: 0.8125rem;
-  color: var(--mfbb-forum-accent);
-  text-decoration: none;
-}
 
-.ips-profile-content-card__link:hover {
-  text-decoration: underline;
-}
 
-.ips-profile-content-card__desc {
-  margin: 0;
-  padding: 0 16px 12px;
-  font-size: 0.8125rem;
-  color: #64748b;
-}
 
-.ips-profile-content-card__body {
-  padding: 16px;
-}
+
+
+
+
+
+
+
+
+
 
 /* Aktivite grid */
-.ips-profile-activity-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 12px;
-  padding: 16px;
-}
 
-.ips-profile-activity-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 16px 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color 0.12s, background 0.12s;
-}
 
-.ips-profile-activity-item:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
 
-.ips-profile-activity-item i {
-  font-size: 1.25rem;
-  color: var(--mfbb-forum-accent);
-  margin-bottom: 6px;
-}
 
-.ips-profile-activity-item__count {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #1e293b;
-}
 
-.ips-profile-activity-item__label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #94a3b8;
-  margin-top: 2px;
-}
+
+
+
+
+
+
 
 /* About sidebar */
-.ips-profile-about__title {
-  margin: 0 0 12px;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #1e293b;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #e2e8f0;
-}
 
-.ips-profile-about__list {
-  margin: 0;
-}
 
-.ips-profile-about__row {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 8px;
-  padding: 10px 0;
-  border-bottom: 1px solid #f1f5f9;
-  font-size: 0.8125rem;
-}
 
-.ips-profile-about__row dt {
-  margin: 0;
-  font-weight: 600;
-  color: #94a3b8;
-}
 
-.ips-profile-about__row dd {
-  margin: 0;
-  color: #1e293b;
-  word-break: break-word;
-}
 
-.ips-profile-about__row dd a {
-  color: var(--mfbb-forum-accent);
-  text-decoration: none;
-}
 
-.ips-profile-about__row dd a:hover {
-  text-decoration: underline;
-}
 
-.ips-profile-about__link {
-  display: inline-block;
-  margin-left: 8px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--mfbb-forum-accent);
-  text-decoration: none;
-}
 
-.ips-profile-about__link:hover {
-  text-decoration: underline;
-}
 
-.ips-profile-about__bio {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #e2e8f0;
-}
 
-.ips-profile-about__bio-title {
-  margin: 0 0 8px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 
-.ips-profile-about__bio-text {
-  font-size: 0.875rem;
-  line-height: 1.6;
-  color: #475569;
-}
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Feed listesi */
 .ips-profile-feed {
@@ -3052,7 +2794,7 @@ button.ips-activity-filters__chip {
   align-items: center;
   gap: 6px 10px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   margin-bottom: 4px;
 }
 
@@ -3151,7 +2893,7 @@ button.ips-activity-filters__chip {
 
 .ips-profile-comment__date {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-profile-comment__text {
@@ -3222,7 +2964,7 @@ button.ips-activity-filters__chip {
 .ips-profile-empty {
   text-align: center;
   padding: 40px 20px;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-profile-empty i {
@@ -3235,7 +2977,7 @@ button.ips-activity-filters__chip {
 .ips-profile-empty-text {
   text-align: center;
   padding: 20px;
-  color: #94a3b8;
+  color: #64748b;
   font-size: 0.875rem;
 }
 
@@ -3259,49 +3001,49 @@ button.ips-activity-filters__chip {
 }
 
 /* Ayarlar sayfaları (mfbb sınıfları korunur) */
-.mfbb-profile-page { margin-top: 0.75rem; }
-.mfbb-profile-layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+
+
 @media (max-width: 900px) { .mfbb-profile-layout { grid-template-columns: 1fr; } }
-.mfbb-profile-sidebar { position: sticky; top: 1rem; }
-.mfbb-profile-main { min-width: 0; }
-.mfbb-profile-settings-nav { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px; }
-.mfbb-profile-settings-nav__user { padding: 8px 10px 12px; border-bottom: 1px solid #e2e8f0; margin-bottom: 4px; }
-.mfbb-profile-settings-nav__label { display: block; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
-.mfbb-profile-settings-nav__item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 3px; font-size: 0.875rem; color: #64748b; text-decoration: none; }
-.mfbb-profile-settings-nav__item:hover { background: #f8fafc; color: #1e293b; }
-.mfbb-profile-settings-nav__item.is-active { background: var(--mfbb-forum-accent); color: #fff; }
-.mfbb-profile-settings-nav__divider { height: 1px; background: #e2e8f0; margin: 4px 0; }
-.mfbb-profile-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; }
-.mfbb-profile-card__body { padding: 20px; }
-.mfbb-profile-form-section { margin-bottom: 24px; }
-.mfbb-profile-form-section__title { font-size: 0.9375rem; font-weight: 700; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
-.mfbb-profile-field { margin-bottom: 12px; }
-.mfbb-profile-field label { display: block; font-size: 0.8125rem; font-weight: 600; color: #475569; margin-bottom: 4px; }
-.mfbb-profile-field input, .mfbb-profile-field select, .mfbb-profile-field textarea { width: 100%; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 3px; font-size: 0.875rem; }
-.mfbb-profile-field input:focus, .mfbb-profile-field select:focus, .mfbb-profile-field textarea:focus { outline: none; border-color: var(--mfbb-forum-accent); }
-.mfbb-profile-field__hint { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
-.mfbb-profile-field--checkbox { display: flex; align-items: center; gap: 8px; }
-.mfbb-profile-field--checkbox label { margin: 0; }
-.mfbb-profile-prefs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
-.mfbb-profile-pref-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 3px; }
-.mfbb-profile-pref-item__label { font-size: 0.8125rem; color: #475569; }
-.mfbb-profile-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.8125rem; font-weight: 600; border-radius: 3px; border: none; cursor: pointer; text-decoration: none; }
-.mfbb-profile-btn--primary { background: var(--mfbb-forum-accent); color: #fff; }
-.mfbb-profile-btn--secondary { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
-.mfbb-profile-alert { padding: 10px 14px; border-radius: 4px; font-size: 0.875rem; margin-bottom: 12px; }
-.mfbb-profile-alert--success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
-.mfbb-profile-alert--error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
-.mfbb-profile-avatar-edit { position: relative; display: inline-block; }
-.mfbb-profile-avatar-edit__btn { position: absolute; bottom: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: var(--mfbb-forum-accent); color: #fff; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* IPS Activity stream — gruplu katkılar */
-.ips-profile-body--activity .ips-profile-body__main { width: 100%; }
-.ips-profile-body--single .ips-profile-body__main { max-width: 720px; margin: 0 auto; }
-.ips-profile-body--activity { grid-template-columns: 1fr; }
+
+
+
 .ips-profile-tabs__icon { font-size: 0.8rem; opacity: 0.75; margin-right: 2px; }
 .ips-profile-tabs__item.is-active .ips-profile-tabs__icon { opacity: 1; }
 
-.ips-activity-stream { padding: 0; }
+
 .ips-activity-group { border-bottom: 1px solid #e2e8f0; }
 .ips-activity-group:last-child { border-bottom: none; }
 .ips-activity-group__head {
@@ -3310,7 +3052,7 @@ button.ips-activity-filters__chip {
 }
 .ips-activity-group__title { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ips-activity-group__title h3 { margin: 0; font-size: 0.9375rem; font-weight: 700; color: #1e293b; }
-.ips-activity-group__title p { margin: 2px 0 0; font-size: 0.75rem; color: #94a3b8; }
+.ips-activity-group__title p { margin: 2px 0 0; font-size: 0.75rem; color: #64748b; }
 .ips-activity-group__icon {
   width: 36px; height: 36px; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1rem;
 }
@@ -3320,48 +3062,24 @@ button.ips-activity-filters__chip {
 .ips-activity-group__link { font-size: 0.8125rem; font-weight: 600; color: var(--mfbb-forum-accent); text-decoration: none; white-space: nowrap; }
 .ips-activity-group__link:hover { text-decoration: underline; }
 .ips-activity-group__body { padding: 4px 0; }
-.ips-activity-group__empty { padding: 16px; font-size: 0.875rem; color: #94a3b8; text-align: center; }
+.ips-activity-group__empty { padding: 16px; font-size: 0.875rem; color: #64748b; text-align: center; }
 
-.ips-activity-stream--flat .ips-activity-stream__empty {
-  padding: 32px 24px;
-  text-align: center;
-  font-size: 0.875rem;
-  color: #94a3b8;
-}
 
-.ips-activity-stream--flat .ips-activity-stream__footer {
-  padding: 12px 24px 16px;
-  border-top: 1px solid #f1f5f9;
-  text-align: center;
-}
 
-.ips-activity-stream__more {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--mfbb-forum-accent);
-  text-decoration: none;
-}
 
-.ips-activity-stream__more:hover {
-  text-decoration: underline;
-}
+
+
+
+
 
 .ips-activity-item {
   display: flex; align-items: flex-start; gap: 12px; padding: 12px 24px;
   text-decoration: none; color: inherit; border-bottom: 1px solid #f1f5f9; transition: background 0.1s;
 }
-.ips-activity-stream--flat .ips-activity-item:last-child { border-bottom: 1px solid #f1f5f9; }
+
 .ips-activity-item:hover { background: #f8fafc; }
 
-.ips-activity-item__time {
-  flex-shrink: 0;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  white-space: nowrap;
-  padding-top: 2px;
-  min-width: 90px;
-  text-align: right;
-}
+
 .ips-activity-item__icon {
   width: 32px; height: 32px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; font-size: 0.8rem;
@@ -3374,9 +3092,9 @@ button.ips-activity-filters__chip {
 .ips-activity-item__title { display: block; font-size: 0.875rem; font-weight: 600; color: #1e293b; line-height: 1.35; }
 .ips-activity-item:hover .ips-activity-item__title { color: var(--mfbb-forum-accent); }
 .ips-activity-item__excerpt { display: block; font-size: 0.8125rem; color: #64748b; margin-top: 2px; line-height: 1.4; }
-.ips-activity-item__meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; font-size: 0.75rem; color: #94a3b8; }
+.ips-activity-item__meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; font-size: 0.75rem; color: #64748b; }
 .ips-activity-item__type {
-  font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: 0.6875rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: var(--mfbb-text-xs);
   color: #64748b; background: #f1f5f9; padding: 1px 6px; border-radius: 3px;
 }
 
@@ -3414,8 +3132,8 @@ button.ips-activity-filters__chip {
 .ips-form-field input:focus, .ips-form-field select:focus, .ips-form-field textarea:focus {
   outline: none; border-color: var(--mfbb-forum-accent); box-shadow: 0 0 0 2px rgba(16, 82, 137, 0.1);
 }
-.ips-form-field input:disabled { background: #f8fafc; color: #94a3b8; }
-.ips-form-field__hint { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
+.ips-form-field input:disabled { background: #f8fafc; color: #64748b; }
+.ips-form-field__hint { font-size: 0.75rem; color: #64748b; margin-top: 4px; }
 .ips-form-field--check { display: flex; align-items: center; gap: 8px; }
 .ips-form-field--check label { margin: 0; font-weight: 500; }
 .ips-form-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
@@ -3433,73 +3151,31 @@ button.ips-activity-filters__chip {
   background: var(--mfbb-forum-accent); color: #fff; border-radius: 50%;
   border: 2px solid #fff; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
 }
-.ips-profile-about { padding: 16px; }
 
-.ips-profile-about--page {
-  padding: 0;
-}
 
-.ips-profile-about--page .ips-profile-about__page-head {
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fafbfc;
-}
 
-.ips-profile-about--page .ips-profile-about__page-title {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: #1e293b;
-}
 
-.ips-profile-about--page .ips-profile-about__page-desc {
-  margin: 4px 0 0;
-  font-size: 0.8125rem;
-  color: #64748b;
-}
 
-.ips-profile-about--page .ips-profile-about__list {
-  padding: 0;
-}
 
-.ips-profile-about--page .ips-profile-about__row {
-  grid-template-columns: 200px 1fr;
-  padding: 14px 24px;
-  border-bottom: 1px solid #f1f5f9;
-  font-size: 0.875rem;
-}
 
-.ips-profile-about--page .ips-profile-about__row dt {
-  color: #64748b;
-}
 
-.ips-profile-about--page .ips-profile-about__bio {
-  margin: 0;
-  padding: 20px 24px 24px;
-  border-top: 1px solid #e2e8f0;
-  background: #fafbfc;
-}
 
-.ips-profile-about--page .ips-profile-about__bio-title {
-  font-size: 0.9375rem;
-  text-transform: none;
-  letter-spacing: 0;
-  color: #1e293b;
-}
 
-.ips-profile-about--page .ips-profile-about__page-head--stats {
-  border-top: 1px solid #e2e8f0;
-}
 
-.ips-profile-about--page .ips-profile-about__list--stats .ips-profile-about__row dd strong {
-  color: #1e293b;
-  font-weight: 700;
-}
 
-.ips-profile-about--page .ips-profile-about__list--stats .ips-profile-about__row dd em {
-  font-style: normal;
-  font-size: 0.8125rem;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Kaydırmalı etkinlik kutusu */
 .ips-profile-activity-box {
@@ -3548,7 +3224,7 @@ button.ips-activity-filters__chip {
   padding: 12px;
   text-align: center;
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #64748b;
   border-top: 1px solid #f1f5f9;
   flex-shrink: 0;
 }
@@ -3593,11 +3269,11 @@ button.ips-activity-filters__chip {
 .ips-stats-grid__label {
   display: block;
   margin-top: 4px;
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-profile-stats-note {
@@ -3664,11 +3340,11 @@ button.ips-activity-filters__chip {
 .ips-dash-card--reward .ips-dash-card__icon { background: #fef9c3; color: #a16207; }
 
 .ips-dash-card__label {
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .ips-dash-card__value {
@@ -3679,7 +3355,7 @@ button.ips-activity-filters__chip {
 }
 
 .ips-dash-card__trend {
-  font-size: 0.6875rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 600;
   color: #64748b;
   margin: 4px 0 6px;
@@ -3688,7 +3364,7 @@ button.ips-activity-filters__chip {
 
 .ips-dash-card__trend--up { color: #15803d; }
 .ips-dash-card__trend--down { color: #b91c1c; }
-.ips-dash-card__trend--muted { color: #94a3b8; }
+.ips-dash-card__trend--muted { color: #64748b; }
 
 .ips-dash-card__chart {
   width: 100%;
@@ -3797,4 +3473,180 @@ button.ips-activity-filters__chip {
   .ips-activity-item__time {
     display: none;
   }
+}
+
+/* ==========================================================================
+   1.3.1 — Erişilebilirlik temeli (atlama bağlantısı, odak halkası, rozet,
+   hareket azaltma, dokunma hedefi). Yeni görsel yön 1.5.0'da; burada yalnızca temel.
+   ========================================================================== */
+.mfbb-skip-link {
+  position: absolute;
+  left: 8px;
+  top: -80px;
+  z-index: var(--z-toast);
+  background: #fff;
+  color: #1a252f;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+  text-decoration: none;
+}
+.mfbb-skip-link:focus { top: 8px; }
+
+#main-content:focus { outline: none; }
+
+/* Okunmamış sayaç rozeti: beyaz üstünde koyu kırmızı (>= 6:1) */
+.mfbb-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.mfbb-badge--corner { position: absolute; top: -7px; right: -7px; }
+
+/* Küresel klavye odak halkası (3:1+). Tailwind'in outline-none sınıflarını da geçersiz kılar. */
+:focus-visible {
+  outline: 3px solid #2563eb !important;
+  outline-offset: 2px !important;
+  /* İç beyaz halka: koyu zeminde (başlık/menü/altbilgi) ve açık zeminde ayrı ayrı >= 3:1 görünürlük */
+  box-shadow: 0 0 0 2px #fff !important;
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0 !important; box-shadow: none !important; }
+
+/* Form alanı hata/yardım metni */
+.mfbb-field-error { margin-top: 4px; font-size: 13px; color: #b91c1c; }
+.mfbb-field-hint { margin-top: 4px; font-size: 12px; color: #4b5563; }
+input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] { border-color: #b91c1c; }
+
+/* Dokunma hedefi >= 44px (WCAG 2.5.5 önerisi) */
+.mfbb-touch { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-pulse, .animate-spin, .animate-bounce { animation: none !important; }
+}
+
+/* Dokunmatik / dar ekranlarda eylem düğmeleri >= 44x44px; fare + geniş ekranda görünüm değişmez. */
+@media (pointer: coarse), (max-width: 640px) {
+  .mfbb-act {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+.mfbb-page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .mfbb-page-link { min-width: 32px; min-height: 32px; padding: 0 10px; font-size: 13px; }
+}
+
+@media (min-width: 1024px) {
+  .mfbb-only-narrow { display: none !important; }
+}
+
+/* ---- Görsel düzeltmeler (frontend-visual) : panel/DB renkleri okunur kalsın ---- */
+.mfbb-forum-index .ips-category-header { background-color: color-mix(in srgb, var(--cat, #187a39) 55%, #000); }
+.mfbb-forum-index .ips-forum-block { border-top-color: var(--cat, #187a39); }
+.mfbb-forum-index .ips-forum-title-wrap { border-left-color: var(--cat, #187a39); }
+.mfbb-forum-index .ips-forum-title { color: color-mix(in srgb, var(--cat, #187a39) 45%, #000); }
+.ips-profile__username { color: color-mix(in srgb, var(--rc, #105289) 55%, #000); }
+.ips-profile-group-badge { background-color: color-mix(in srgb, var(--rc, #105289) 55%, #000); }
+
+/* Başlıktaki beyaz zeminli bağlantı (Kayıt Ol): panelin header-metin rengi (!important) üstüne yazmasın */
+#site-header a.bg-white.text-sm { color: #1a252f !important; }
+
+/* Kontrast: açık zeminde gray/slate-400 (2.5:1) -> 4.8:1; koyu zeminlerde orijinal açık ton kalır */
+.text-gray-400, .text-slate-400, .placeholder-gray-400::placeholder { color: #6b7280; }
+footer .text-gray-400, #site-header .text-gray-400, .bg-\[\#1a252f\] .text-gray-400, .bg-slate-900 .text-slate-400,
+.bg-gray-900 .text-gray-400, .bg-\[\#1a252f\].text-gray-400 { color: #9ca3af; }
+
+/* Rol rozetleri: panelden gelen açık renklerde beyaz yazı okunsun (satır içi arka plan rengine koyu katman) */
+[class~="text-white"][class~="uppercase"][style*="background"] { background-image: linear-gradient(rgba(0,0,0,.38), rgba(0,0,0,.38)); }
+
+/* Başlık açılır panelleri (bildirim, kullanıcı menüsü): beyaz zeminli; başlık metin rengi (!important) bunların içine taşmasın */
+#header-bar [data-mfbb-dropdown] a, #header-bar [data-mfbb-dropdown] .text-gray-800 { color: #1f2937 !important; }
+#header-bar [data-mfbb-dropdown] .text-gray-700 { color: #374151 !important; }
+#header-bar [data-mfbb-dropdown] .text-gray-600 { color: #4b5563 !important; }
+#header-bar [data-mfbb-dropdown] a.text-red-600, #header-bar [data-mfbb-dropdown] a.text-red-700 { color: #b91c1c !important; }
+/* Ana menü alt menüsü: arka plan panelden seçilen menü rengini izlesin (yazı rengi zaten menü metin rengi) */
+#main-menu-bar ul[id^="submenu-"] { background: var(--theme-menu-bg, #172029) !important; border-color: color-mix(in srgb, var(--theme-menu-bg, #172029) 70%, #ffffff 30%) !important; }
+
+/* ── Son olaylar kartı (yeniden tasarım) ───────────────────────────── */
+.son-olaylar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; box-shadow: 0 1px 2px rgba(15,23,42,.05); margin-bottom: 1rem; min-width: 0; max-width: 100%; overflow: hidden; }
+.son-olaylar-card .so-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem 1rem .25rem; }
+.son-olaylar-card .so-title { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
+.son-olaylar-card .so-title i { color: var(--primary-color, #206bc4); margin-right: .25rem; }
+.son-olaylar-card .so-live { font-size: var(--mfbb-text-xs, .75rem); color: #475569; white-space: nowrap; }
+.son-olaylar-card .so-live i { font-size: .45rem; color: #16a34a; vertical-align: middle; margin-right: .25rem; }
+.son-olaylar-card .so-tabs { display: flex; gap: .25rem; padding: 0 .5rem; overflow-x: auto; border-bottom: 1px solid #e2e8f0; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.son-olaylar-card .so-tabs::-webkit-scrollbar { display: none; }
+.son-olaylar-card .portal-tab-btn { flex: none; min-height: 44px; padding: .5rem .875rem; margin-bottom: -1px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: .8125rem; font-weight: 600; color: #475569; white-space: nowrap; cursor: pointer; scroll-snap-align: start; transition: color .15s, border-color .15s; }
+.son-olaylar-card .portal-tab-btn:hover { color: #0f172a; border-bottom-color: #cbd5e1; }
+.son-olaylar-card .portal-tab-btn[aria-selected="true"], .son-olaylar-card .portal-tab-btn[data-active="true"] { color: var(--primary-color, #206bc4); border-bottom-color: var(--primary-color, #206bc4); }
+.son-olaylar-card .portal-tab-btn:focus-visible, .son-olaylar-card .portal-tab-panel:focus-visible { outline: 2px solid var(--primary-color, #206bc4); outline-offset: -2px; }
+.son-olaylar-card .portal-tab-panels { min-width: 0; }
+.son-olaylar-card .portal-tab-panel { max-height: 24rem; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.son-olaylar-card .so-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
+.son-olaylar-card .so-table thead th { position: sticky; top: 0; z-index: 1; background: #f8fafc; padding: .5rem .75rem; font-size: var(--mfbb-text-xs, .75rem); font-weight: 600; color: #475569; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.son-olaylar-card .so-table tbody tr { border-bottom: 1px solid #f1f5f9; transition: background-color .12s; }
+.son-olaylar-card .so-table tbody tr:last-child { border-bottom: 0; }
+.son-olaylar-card .so-table tbody tr:hover { background: #f8fafc; }
+.son-olaylar-card .so-table td { padding: .5rem .75rem; vertical-align: middle; }
+.son-olaylar-card .so-main { width: 100%; max-width: 0; }
+.son-olaylar-card .so-num { text-align: center; white-space: nowrap; color: #334155; font-size: .8125rem; }
+.son-olaylar-card .so-end { text-align: right; white-space: nowrap; }
+.son-olaylar-card .so-muted { color: #64748b; }
+.son-olaylar-card .so-topic { display: flex; align-items: center; gap: .625rem; min-width: 0; color: inherit; text-decoration: none; }
+.son-olaylar-card .so-avatar { width: 2rem; height: 2rem; flex: none; border-radius: 9999px; object-fit: cover; background: #e2e8f0; }
+.son-olaylar-card .so-text { display: flex; flex-direction: column; min-width: 0; }
+.son-olaylar-card .so-name { font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.son-olaylar-card .so-topic:hover .so-name { color: var(--primary-color, #206bc4); text-decoration: underline; }
+.son-olaylar-card .so-meta { font-size: var(--mfbb-text-xs, .75rem); color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.son-olaylar-card .so-chip { display: inline-block; padding: .125rem .5rem; border-radius: 9999px; background: #f1f5f9; color: #334155; font-size: var(--mfbb-text-xs, .75rem); font-weight: 600; }
+.son-olaylar-card .so-pos { color: #15803d; font-weight: 700; }
+.son-olaylar-card .so-neg { color: #b91c1c; font-weight: 700; }
+.son-olaylar-card .so-empty { padding: 2rem 1rem; text-align: center; color: #64748b; }
+.son-olaylar-card .so-foot { padding: .5rem 1rem; border-top: 1px solid #e2e8f0; background: #f8fafc; text-align: center; }
+.son-olaylar-card .portal-load-more-btn { min-height: 36px; padding: .25rem 1rem; background: transparent; border: 0; font-size: .8125rem; font-weight: 700; color: var(--primary-color, #206bc4); cursor: pointer; }
+.son-olaylar-card .portal-load-more-btn:hover { text-decoration: underline; }
+@media (max-width: 639px) {
+  .son-olaylar-card { border-radius: .5rem; }
+  .son-olaylar-card .portal-tab-panel { max-height: 28rem; }
+}
+
+/* Son Olaylar — mobil: sekmeler alt satıra sarılır (yatay kayma yok), liste kart içinde ayrı kaydırılmaz, başlıklar taşmaz */
+@media (max-width: 767px) {
+  .son-olaylar-card { max-width: 100%; overflow: hidden; }
+  .son-olaylar-card .so-head { flex-wrap: wrap; gap: .25rem .75rem; }
+  .son-olaylar-card .so-tabs { flex-wrap: wrap; overflow: visible; scroll-snap-type: none; gap: 0; padding: 0 .25rem; }
+  .son-olaylar-card .portal-tab-btn { flex: 1 1 auto; min-height: 40px; padding: .5rem .6rem; font-size: 13px; text-align: center; white-space: nowrap; }
+  .son-olaylar-card .portal-tab-panel { max-height: none; overflow: visible; }
+  .son-olaylar-card .so-table { table-layout: fixed; width: 100%; }
+  .son-olaylar-card .so-table td, .son-olaylar-card .so-table th { padding: .5rem .6rem; }
+  .son-olaylar-card .so-main { max-width: none; width: auto; overflow: hidden; }
+  .son-olaylar-card .so-name, .son-olaylar-card .so-meta { white-space: normal; overflow-wrap: anywhere; }
+  .son-olaylar-card .so-avatar { flex: none; }
 }

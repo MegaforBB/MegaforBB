@@ -24,6 +24,8 @@ class AdminRssFeedController extends AdminController
 
     private const CSRF_IMPORT = 'admin_rss_feed_import';
 
+    private const CSRF_PREVIEW = 'admin_rss_feed_preview';
+
     public function index(): string
     {
         $feeds = RssFeedSource::query()
@@ -155,6 +157,13 @@ class AdminRssFeedController extends AdminController
     public function preview(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        // SSRF/CSRF: token query'de veya X-CSRF-Token başlığında zorunlu
+        $tok = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_GET['_token'] ?? ''));
+        if (!core_csrf_valid(self::CSRF_PREVIEW, $tok)) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'message' => 'CSRF']);
+            return;
+        }
         $url = trim((string) ($_GET['url'] ?? ''));
         if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
             echo json_encode(['ok' => false, 'message' => lang('admin.rss_feeds.invalid_url')]);

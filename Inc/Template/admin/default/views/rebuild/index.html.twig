@@ -151,7 +151,7 @@
             var status = document.getElementById('status-' + s);
             var countBadge = document.getElementById('count-' + s);
             if (icon) { icon.className = 'ti ti-circle text-muted'; icon.style.fontSize = '20px'; }
-            if (status) { status.textContent = {{ lang('admin.rebuild.waiting')|json_encode|raw }}; status.className = 'text-muted'; }
+            if (status) { status.textContent = {{ lang('admin.rebuild.waiting')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-muted'; }
             if (countBadge) countBadge.style.display = 'none';
         });
         runStep(0);
@@ -165,10 +165,10 @@
             if (resultBox && resultText && index >= steps.length) {
                 resultBox.className = 'alert mt-4 ' + (hasErrors ? 'alert-danger' : (hasWarnings ? 'alert-warning' : 'alert-success'));
                 resultText.textContent = hasErrors
-                    ? {{ lang('admin.rebuild.completed_with_errors')|json_encode|raw }}
+                    ? {{ lang('admin.rebuild.completed_with_errors')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}
                     : (hasWarnings
-                        ? {{ lang('admin.rebuild.completed_with_warnings')|json_encode|raw }}
-                        : {{ lang('admin.rebuild.completed')|json_encode|raw }});
+                        ? {{ lang('admin.rebuild.completed_with_warnings')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}
+                        : {{ lang('admin.rebuild.completed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
                 resultBox.style.display = '';
             }
             return;
@@ -178,7 +178,7 @@
         var status = document.getElementById('status-' + step);
         var countBadge = document.getElementById('count-' + step);
         if (icon) { icon.className = 'ti ti-loader ti-spin text-primary'; }
-        if (status) { status.textContent = {{ lang('admin.rebuild.processing')|json_encode|raw }}; status.className = 'text-primary'; }
+        if (status) { status.textContent = {{ lang('admin.rebuild.processing')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-primary'; }
         var fd = new FormData();
         fd.append('_token', token);
         fd.append('step', step);
@@ -190,29 +190,29 @@
                     if (level === 'warning') {
                         hasWarnings = true;
                         if (icon) icon.className = 'ti ti-alert-triangle text-warning';
-                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode|raw }}; status.className = 'text-warning'; }
+                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-warning'; }
                     } else if (level === 'secondary') {
                         if (icon) icon.className = 'ti ti-player-skip-forward text-secondary';
-                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode|raw }}; status.className = 'text-secondary'; }
+                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-secondary'; }
                     } else {
                         if (icon) icon.className = 'ti ti-circle-check text-success';
-                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode|raw }}; status.className = 'text-success'; }
+                        if (status) { status.textContent = data.message || {{ lang('admin.rebuild.js_completed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-success'; }
                     }
                     if (countBadge && data.count !== undefined) {
-                        countBadge.textContent = data.count + ' ' + {{ lang('admin.rebuild.records')|json_encode|raw }};
+                        countBadge.textContent = data.count + ' ' + {{ lang('admin.rebuild.records')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
                         countBadge.className = 'badge ' + ((data.level === 'warning') ? 'bg-warning text-dark' : ((data.level === 'secondary') ? 'bg-secondary' : 'bg-success'));
                         countBadge.style.display = '';
                     }
                 } else {
                     hasErrors = true;
                     if (icon) icon.className = 'ti ti-circle-x text-danger';
-                    if (status) { status.textContent = data.message || {{ lang('admin.common.error')|json_encode|raw }}; status.className = 'text-danger'; }
+                    if (status) { status.textContent = data.message || {{ lang('admin.common.error')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; status.className = 'text-danger'; }
                 }
                 runStep(index + 1);
             })
             .catch(function(err) {
                 if (icon) icon.className = 'ti ti-circle-x text-danger';
-                if (status) { status.textContent = {{ lang('admin.rebuild.js_network_error')|json_encode|raw }} + (err && err.message ? err.message : ''); status.className = 'text-danger'; }
+                if (status) { status.textContent = {{ lang('admin.rebuild.js_network_error')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }} + (err && err.message ? err.message : ''); status.className = 'text-danger'; }
                 running = false;
                 if (btnAll) btnAll.disabled = false;
                 if (btnCancel) btnCancel.style.display = 'none';
@@ -223,10 +223,16 @@
     var composerMessage = document.getElementById('composer-message');
     var composerTokenEl = document.getElementById('composer-token');
     var composerLoadingModal = document.getElementById('composerLoadingModal');
-    var composerUpdateConfirm = {{ lang('admin.rebuild.composer_update_confirm')|json_encode|raw }};
-    var composerTimeoutMsg = {{ lang('admin.rebuild.composer_timeout')|json_encode|raw }};
-    var composer404Hint = {{ lang('admin.rebuild.composer_404_hint')|json_encode|raw }};
+    var composerUpdateConfirm = {{ lang('admin.rebuild.composer_update_confirm')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+    var composerTimeoutMsg = {{ lang('admin.rebuild.composer_timeout')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+    var composer404Hint = {{ lang('admin.rebuild.composer_404_hint')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     var composerTimeoutMs = 300000;
+var rbTruncated = {{ lang('admin.rebuild.js_truncated')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+var rbEmpty = {{ lang('admin.rebuild.js_empty_response')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+var rbNotJsonPage = {{ lang('admin.rebuild.js_not_json_page')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+var rbNotJson = {{ lang('admin.rebuild.js_not_json')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+var rbTimeout = {{ lang('admin.rebuild.js_request_timeout')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+var rbNetError = {{ lang('admin.rebuild.js_net_error')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     function showComposerLoading() {
         if (composerLoadingModal && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
             var m = bootstrap.Modal.getOrCreateInstance(composerLoadingModal);
@@ -251,7 +257,12 @@
         btn.addEventListener('click', function() {
             if (this.disabled) return;
             var action = this.getAttribute('data-action') || 'install';
-            if (action === 'update' && composerUpdateConfirm && !confirm(composerUpdateConfirm)) return;
+            if (action === 'update' && composerUpdateConfirm && !this.admOk) {
+                var cb = this;
+                window.admConfirm({ message: composerUpdateConfirm, type: 'warning' }).then(function(ok) { if (ok) { cb.admOk = true; cb.click(); } });
+                return;
+            }
+            this.admOk = false;
             showComposerLoading();
             document.querySelectorAll('.btn-composer-action').forEach(function(b) { b.disabled = true; });
             if (composerOutput) { composerOutput.style.display = 'none'; composerOutput.textContent = ''; }
@@ -273,11 +284,11 @@
                         hideComposerLoading();
                         var is404 = text && (text.indexOf('404') !== -1 || text.indexOf('Bulunamadı') !== -1 || text.indexOf('Not Found') !== -1);
                         if (composerOutput) {
-                            composerOutput.textContent = text ? (text.length > 5000 ? text.substring(0, 5000) + '\n\n… (kesildi)' : text) : (e && e.message) || 'Boş yanıt';
+                            composerOutput.textContent = text ? (text.length > 5000 ? text.substring(0, 5000) + '\n\n' + rbTruncated : text) : (e && e.message) || rbEmpty;
                             composerOutput.style.display = 'block';
                         }
                         if (composerMessage) {
-                            composerMessage.textContent = is404 && composer404Hint ? composer404Hint : 'Sunucu JSON yerine metin döndürdü (hata sayfası olabilir).';
+                            composerMessage.textContent = is404 && composer404Hint ? composer404Hint : rbNotJsonPage;
                             composerMessage.className = 'alert alert-danger mt-3';
                             composerMessage.style.display = 'block';
                         }
@@ -297,7 +308,7 @@
                 .catch(function(err) {
                     clearTimeout(timeoutId);
                     if (composerMessage) {
-                        composerMessage.textContent = (err && err.name === 'AbortError') ? (composerTimeoutMsg || 'İstek zaman aşımına uğradı.') : ((err && err.message) ? err.message : 'Ağ hatası');
+                        composerMessage.textContent = (err && err.name === 'AbortError') ? (composerTimeoutMsg || rbTimeout) : ((err && err.message) ? err.message : rbNetError);
                         composerMessage.className = 'alert alert-danger mt-3';
                         composerMessage.style.display = 'block';
                     }
@@ -315,7 +326,7 @@
     var migrationMessage = document.getElementById('migration-message');
     var migrationTokenEl = document.getElementById('migration-token');
     var migrationLoadingModal = document.getElementById('migrationLoadingModal');
-    var migrationRunConfirm = {{ lang('admin.rebuild.migration_run_confirm')|json_encode|raw }};
+    var migrationRunConfirm = {{ lang('admin.rebuild.migration_run_confirm')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     var migrationTimeoutMs = 300000;
     function showMigrationLoading() {
         if (migrationLoadingModal && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
@@ -341,7 +352,12 @@
         btn.addEventListener('click', function() {
             if (this.disabled) return;
             var action = this.getAttribute('data-action') || 'run';
-            if (action === 'run' && migrationRunConfirm && !confirm(migrationRunConfirm)) return;
+            if (action === 'run' && migrationRunConfirm && !this.admOk) {
+                var mb = this;
+                window.admConfirm({ message: migrationRunConfirm, type: 'danger' }).then(function(ok) { if (ok) { mb.admOk = true; mb.click(); } });
+                return;
+            }
+            this.admOk = false;
             showMigrationLoading();
             document.querySelectorAll('.btn-migration-action').forEach(function(b) { b.disabled = true; });
             if (migrationOutput) { migrationOutput.style.display = 'none'; migrationOutput.textContent = ''; }
@@ -360,11 +376,11 @@
                     } catch (e) {
                         hideMigrationLoading();
                         if (migrationOutput) {
-                            migrationOutput.textContent = text || 'Boş yanıt';
+                            migrationOutput.textContent = text || rbEmpty;
                             migrationOutput.style.display = 'block';
                         }
                         if (migrationMessage) {
-                            migrationMessage.textContent = 'Sunucu JSON yerine metin döndürdü.';
+                            migrationMessage.textContent = rbNotJson;
                             migrationMessage.className = 'alert alert-danger mt-3';
                             migrationMessage.style.display = 'block';
                         }
@@ -384,7 +400,7 @@
                 .catch(function(err) {
                     clearTimeout(timeoutId);
                     if (migrationMessage) {
-                        migrationMessage.textContent = (err && err.name === 'AbortError') ? 'İstek zaman aşımına uğradı.' : ((err && err.message) ? err.message : 'Ağ hatası');
+                        migrationMessage.textContent = (err && err.name === 'AbortError') ? rbTimeout : ((err && err.message) ? err.message : rbNetError);
                         migrationMessage.className = 'alert alert-danger mt-3';
                         migrationMessage.style.display = 'block';
                     }

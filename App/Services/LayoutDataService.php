@@ -21,58 +21,116 @@ class LayoutDataService
     ) {
     }
 
-    /** Çevrimiçi istatistikleri: üyeler (son 15 dk), ziyaretçiler ve botlar (trafik log; son 15 dk). Üye sayısı ayrı COUNT ile; liste en fazla 50 (phpBB benzeri). */
-    public function getOnlineStats(): object
+    /** Çevrimiçi üyeler için pencere (dk). */
+    private const ONLINE_MEMBER_MINUTES = 15;
+    /** Çevrimiçi/istatistik sonuçları bu kadar saniye önbellekte tutulur: sayfa başına DB sorgusu ve log taraması yok. */
+    private const ONLINE_TTL = 60;
+    private const STATS_TTL = 120;
+
+    /** Önbellekten oku; yoksa hesapla ve yaz. Önbellek hatası sayfayı bozmaz (hesaplanır). */
+    private function remember(string $key, int $ttl, callable $compute): array
     {
-        $onlineMinutes = 15;
-        $threshold = date('Y-m-d H:i:s', strtotime("-{$onlineMinutes} minutes"));
-        $membersCount = 0;
-        $members = [];
         try {
-            $membersCount = (int) User::where('last_activity_at', '>=', $threshold)->count();
-            $members = User::where('last_activity_at', '>=', $threshold)
-                ->orderBy('username')
-                ->limit(50)
-                ->get(['id', 'username'])
-                ->all();
+            $hit = $this->app->cache()->get($key);
+            if (is_array($hit)) {
+                return $hit;
+            }
         } catch (\Throwable $e) {
         }
-        $guestsCount = 0;
-        $botsCount = 0;
-        if (class_exists(AnalyticsLogger::class) && AnalyticsLogger::isEnabled()) {
-            $guestsCount = AnalyticsLogger::uniqueGuestsCount($onlineMinutes);
-            $botsCount = AnalyticsLogger::uniqueBotsCount($onlineMinutes);
+        $val = $compute();
+        try {
+            $this->app->cache()->set($key, $val, $ttl);
+        } catch (\Throwable $e) {
         }
-        $totalOnline = $membersCount + $guestsCount + $botsCount;
+        return $val;
+    }
 
-        $recordOnlineUsers = 0;
-        $recordOnlineDate = null;
+    /**
+     * Giriş yapabilen (yasaklı/kapatılmış/askıda değil; doğrulama zorunluysa doğrulanmış) üyeler.
+     * AuthService::login ile aynı koşul: "üye sayısı" = gerçekten giriş yapabilenler.
+     */
+    private function activeMembers()
+    {
+        $q = User::where('is_banned', 0)
+            ->whereNull('closed_at')
+            ->where(function ($w) {
+                $w->whereNull('is_suspended')->orWhere('is_suspended', 0);
+            });
+        if ((string) $this->app->getSetting('registration_require_email_verification', '0') === '1') {
+            $q->whereNotNull('email_verified_at');
+        }
+        return $q;
+    }
+
+    /** Ziyaretçi/bot penceresi: log her ziyaretçiyi saklama süresi başına BİR kez yazar; pencere bundan kısa olursa sayı yanıp söner. */
+    private function presenceMinutes(): int
+    {
+        return max(15, min(60, (int) $this->app->getSetting('analytics_log_retention_minutes', '20')));
+    }
+
+    /** Rekoru yalnız aşıldığında yazar (nadir). Botlar rekora girmez. */
+    private function bumpOnlineRecord(int $total): array
+    {
+        $record = 0;
+        $date = null;
         try {
             $row = DB::table('forum_stats')->where('id', 1)->first();
-            if ($row !== null) {
-                $recordOnlineUsers = (int) (property_exists($row, 'record_online_users') ? $row->record_online_users : 0);
-                $recordOnlineDate = property_exists($row, 'record_online_date') ? $row->record_online_date : null;
-                if ($totalOnline > $recordOnlineUsers && property_exists($row, 'record_online_users')) {
-                    DB::table('forum_stats')->where('id', 1)->update([
-                        'record_online_users' => $totalOnline,
-                        'record_online_date' => now()->format('Y-m-d H:i:s'),
-                    ]);
-                    $recordOnlineUsers = $totalOnline;
-                    $recordOnlineDate = now()->format('Y-m-d H:i:s');
+            if ($row !== null && property_exists($row, 'record_online_users')) {
+                $record = (int) $row->record_online_users;
+                $date = $row->record_online_date ?? null;
+                if ($total > $record) {
+                    $now = now()->format('Y-m-d H:i:s');
+                    DB::table('forum_stats')->where('id', 1)->update(['record_online_users' => $total, 'record_online_date' => $now]);
+                    $record = $total;
+                    $date = $now;
                 }
             }
         } catch (\Throwable $e) {
         }
+        return [$record, $date];
+    }
 
-        return (object) [
-            'members' => $members,
-            'members_count' => $membersCount,
-            'guests_count' => $guestsCount,
-            'bots_count' => $botsCount,
-            'total_online' => $totalOnline,
-            'record_online_users' => $recordOnlineUsers,
-            'record_online_date' => $recordOnlineDate,
-        ];
+    /**
+     * Çevrimiçi: TEK tanım — total_online = üye + ziyaretçi. Botlar ayrı (bots_count) ve toplama/rekora girmez.
+     * Sonuç ONLINE_TTL saniye önbelleklenir; sayfa başına maliyet tek önbellek okumasıdır.
+     */
+    public function getOnlineStats(): object
+    {
+        $d = $this->remember('layout_online_v2', self::ONLINE_TTL, function (): array {
+            $threshold = date('Y-m-d H:i:s', strtotime('-' . self::ONLINE_MEMBER_MINUTES . ' minutes'));
+            $membersCount = 0;
+            $members = [];
+            try {
+                $membersCount = (int) User::where('last_activity_at', '>=', $threshold)->count();
+                $members = User::where('last_activity_at', '>=', $threshold)
+                    ->orderBy('username')
+                    ->limit(50)
+                    ->get(['id', 'username'])
+                    ->map(fn ($u) => ['id' => (int) $u->id, 'username' => (string) $u->username])
+                    ->all();
+            } catch (\Throwable $e) {
+            }
+            $guestsCount = 0;
+            $botsCount = 0;
+            if (class_exists(AnalyticsLogger::class) && AnalyticsLogger::isEnabled()) {
+                $p = AnalyticsLogger::onlinePresence($this->presenceMinutes());
+                $guestsCount = $p['guests'];
+                $botsCount = $p['bots'];
+            }
+            $total = $membersCount + $guestsCount;
+            [$record, $recordDate] = $this->bumpOnlineRecord($total);
+            return [
+                'members' => $members,
+                'members_count' => $membersCount,
+                'guests_count' => $guestsCount,
+                'bots_count' => $botsCount,
+                'total_online' => $total,
+                'record_online_users' => $record,
+                'record_online_date' => $recordDate,
+            ];
+        });
+        $d['members'] = array_map(static fn ($m) => (object) $m, $d['members'] ?? []);
+        return (object) $d;
     }
 
     /** Çevrimiçi sayfası: toplam sayılar (COUNT) + sadece örnek listeler (sabit limit). 50k/25k çevrimiçi olsa bile sayfa aynı kalır. */
@@ -80,34 +138,70 @@ class LayoutDataService
     private const ONLINE_PAGE_SAMPLE_GUESTS = 24;
     private const ONLINE_PAGE_SAMPLE_BOTS = 20;
 
-    public function getOnlinePageData(int $onlineMinutes = 15): object
+    public function getOnlinePageData(int $onlineMinutes = 15, bool $isAdmin = false): object
     {
         $threshold = date('Y-m-d H:i:s', strtotime("-{$onlineMinutes} minutes"));
         $totalMembersCount = 0;
         $membersSample = [];
+        $memberDetails = [];
+        $memberColumns = ['id', 'username', 'avatar_path'];
+        if ($isAdmin) {
+            $memberColumns[] = 'last_activity_at';
+            $memberColumns[] = 'last_ip';
+        }
         try {
             $totalMembersCount = (int) User::where('last_activity_at', '>=', $threshold)->count();
-            $membersSample = User::where('last_activity_at', '>=', $threshold)
-                ->orderByDesc('last_activity_at')
-                ->limit(self::ONLINE_PAGE_SAMPLE_MEMBERS)
-                ->get(['id', 'username', 'avatar_path'])
-                ->map(fn ($u) => (object) [
+            $membersQuery = User::where('last_activity_at', '>=', $threshold)
+                ->orderByDesc('last_activity_at');
+            if (!$isAdmin) {
+                $membersQuery->limit(self::ONLINE_PAGE_SAMPLE_MEMBERS);
+            }
+            $memberRows = $membersQuery->get($memberColumns)
+                ->map(fn ($u) => [
                     'id' => $u->id,
                     'username' => $u->username,
                     'avatar_path' => $u->avatar_path,
+                    'last_activity_at' => $isAdmin ? $u->last_activity_at?->format('d.m.Y H:i:s') : '',
+                    'last_ip' => $isAdmin ? (string) ($u->last_ip ?? '') : '',
                 ])
                 ->all();
+            $membersSample = $isAdmin
+                ? array_slice($memberRows, 0, self::ONLINE_PAGE_SAMPLE_MEMBERS)
+                : $memberRows;
+            $memberDetails = $isAdmin ? $memberRows : [];
         } catch (\Throwable $e) {
+        }
+        if ($isAdmin && $memberDetails !== []) {
+            $activities = AnalyticsLogger::getOnlineMemberActivities(
+                $this->app->cache(),
+                array_map(static fn ($member): int => (int) $member['id'], $memberDetails),
+                $onlineMinutes * 60
+            );
+            foreach ($memberDetails as &$member) {
+                $activity = $activities[(int) $member['id']] ?? [];
+                $member['current_page'] = $activity['page'] ?? '';
+                $member['current_method'] = $activity['method'] ?? '';
+                $member['current_route'] = $activity['route'] ?? '';
+                $member['current_ip'] = ($activity['ip'] ?? '') !== ''
+                    ? $activity['ip']
+                    : $member['last_ip'];
+                $member['current_user_agent'] = $activity['user_agent'] ?? '';
+                $member['current_activity_at'] = isset($activity['updated_at'])
+                    ? date('d.m.Y H:i:s', (int) $activity['updated_at'])
+                    : '';
+            }
+            unset($member);
         }
         $totalGuestsCount = 0;
         $totalBotsCount = 0;
         $guestsSample = [];
         $botsSample = [];
         if (class_exists(AnalyticsLogger::class) && AnalyticsLogger::isEnabled()) {
-            $totalGuestsCount = AnalyticsLogger::uniqueGuestsCount($onlineMinutes);
-            $totalBotsCount = AnalyticsLogger::uniqueBotsCount($onlineMinutes);
-            $rawGuests = AnalyticsLogger::getRecentGuestsList($onlineMinutes, self::ONLINE_PAGE_SAMPLE_GUESTS);
-            $rawBots = AnalyticsLogger::getRecentBotsList($onlineMinutes, self::ONLINE_PAGE_SAMPLE_BOTS);
+            $p = AnalyticsLogger::onlinePresence($this->presenceMinutes());
+            $totalGuestsCount = $p['guests'];
+            $totalBotsCount = $p['bots'];
+            $rawGuests = AnalyticsLogger::getRecentGuestsList($this->presenceMinutes(), self::ONLINE_PAGE_SAMPLE_GUESTS);
+            $rawBots = AnalyticsLogger::getRecentBotsList($this->presenceMinutes(), self::ONLINE_PAGE_SAMPLE_BOTS);
             foreach ($rawGuests as $g) {
                 $g['last_seen_formatted'] = date('H:i', (int) ($g['last_seen'] ?? 0));
                 $guestsSample[] = $g;
@@ -117,27 +211,13 @@ class LayoutDataService
                 $botsSample[] = $b;
             }
         }
-        $totalOnline = $totalMembersCount + $totalGuestsCount + $totalBotsCount;
+        $totalOnline = $totalMembersCount + $totalGuestsCount; // botlar toplama girmez (footer ile aynı tanım)
 
-        $recordOnlineUsers = 0;
-        $recordOnlineDate = null;
-        try {
-            $row = DB::table('forum_stats')->where('id', 1)->first();
-            $recordOnlineUsers = (int) ($row->record_online_users ?? 0);
-            $recordOnlineDate = $row->record_online_date ?? null;
-            if ($totalOnline > $recordOnlineUsers && isset($row->record_online_users)) {
-                DB::table('forum_stats')->where('id', 1)->update([
-                    'record_online_users' => $totalOnline,
-                    'record_online_date' => now()->format('Y-m-d H:i:s'),
-                ]);
-                $recordOnlineUsers = $totalOnline;
-                $recordOnlineDate = now()->format('Y-m-d H:i:s');
-            }
-        } catch (\Throwable $e) {
-        }
+        [$recordOnlineUsers, $recordOnlineDate] = $this->bumpOnlineRecord($totalOnline);
 
         return (object) [
             'members' => $membersSample,
+            'member_details' => $memberDetails,
             'members_count' => $totalMembersCount,
             'guests_list' => $guestsSample,
             'guests_count' => $totalGuestsCount,
@@ -152,35 +232,49 @@ class LayoutDataService
         ];
     }
 
+    /**
+     * Footer/kenar çubuğu istatistikleri. 'forum_stats' önbellek anahtarında (HomeController ile ORTAK, stdClass) STATS_TTL saniye
+     * tutulur; konu/mesaj/üye değişince mevcut her yerde silinen aynı anahtar sayesinde anında tazelenir. Eskiden her sayfada
+     * 2 COUNT/ORDER sorgusu vardı.
+     */
     public function getStats(): object
     {
-        $default = (object) [
-            'total_topics' => 0,
-            'total_posts' => 0,
-            'total_members' => 0,
-            'last_member_username' => null,
-        ];
         try {
-            $row = DB::table('forum_stats')->where('id', 1)->first();
-            if (!$row) {
-                return $this->repairAndGetStats();
+            $hit = $this->app->cache()->get('forum_stats');
+            if ($hit instanceof \stdClass && isset($hit->total_members)) {
+                return $hit;
             }
-            $totalTopics = (int) ($row->total_topics ?? 0);
-            $totalPosts = (int) ($row->total_posts ?? 0);
-            $totalMembers = (int) User::where('is_banned', 0)->count();
-            $lastMember = User::where('is_banned', 0)->orderByDesc('id')->value('username');
-            if ($totalTopics === 0 && $totalPosts === 0 && $totalMembers > 0) {
-                return $this->repairAndGetStats();
-            }
-            return (object) [
-                'total_topics' => $totalTopics,
-                'total_posts' => $totalPosts,
-                'total_members' => $totalMembers,
-                'last_member_username' => $lastMember,
-            ];
         } catch (\Throwable $e) {
-            return $default;
         }
+        $d = (function (): array {
+            $default = ['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0, 'last_member_username' => null];
+            try {
+                $row = DB::table('forum_stats')->where('id', 1)->first();
+                if (!$row) {
+                    return $this->repairAndGetStats();
+                }
+                $totalTopics = (int) ($row->total_topics ?? 0);
+                $totalPosts = (int) ($row->total_posts ?? 0);
+                $totalMembers = (int) $this->activeMembers()->count();
+                if ($totalTopics === 0 && $totalPosts === 0 && $totalMembers > 0) {
+                    return $this->repairAndGetStats();
+                }
+                return [
+                    'total_topics' => $totalTopics,
+                    'total_posts' => $totalPosts,
+                    'total_members' => $totalMembers,
+                    'last_member_username' => $this->activeMembers()->orderByDesc('id')->value('username'),
+                ];
+            } catch (\Throwable $e) {
+                return $default;
+            }
+        })();
+        $obj = (object) $d;
+        try {
+            $this->app->cache()->set('forum_stats', $obj, self::STATS_TTL);
+        } catch (\Throwable $e) {
+        }
+        return $obj;
     }
 
     /**
@@ -197,8 +291,8 @@ class LayoutDataService
             ->whereNull('p.deleted_at')
             ->whereNull('t.deleted_at')
             ->count();
-        $totalMembers = (int) User::where('is_banned', 0)->count();
-        $lastMember = User::where('is_banned', 0)->orderByDesc('id')->first(['id', 'username']);
+        $totalMembers = (int) $this->activeMembers()->count();
+        $lastMember = $this->activeMembers()->orderByDesc('id')->first(['id', 'username']);
         DB::table('forum_stats')->updateOrInsert(
             ['id' => 1],
             [
@@ -231,24 +325,12 @@ class LayoutDataService
      * forum_stats satırı yok veya sıfır (bozuk) ise gerçek sayılardan hesaplayıp tabloyu günceller ve döner.
      * Böylece cron çalışmasa veya cache/DB sıfırlanmış olsa bile footer istatistikleri kendini toparlar.
      */
-    private function repairAndGetStats(): object
+    private function repairAndGetStats(): array
     {
         try {
-            $totals = $this->recalculateForumStatsTotals();
-
-            return (object) [
-                'total_topics' => $totals['total_topics'],
-                'total_posts' => $totals['total_posts'],
-                'total_members' => $totals['total_members'],
-                'last_member_username' => $totals['last_member_username'],
-            ];
+            return $this->recalculateForumStatsTotals();
         } catch (\Throwable $e) {
-            return (object) [
-                'total_topics' => 0,
-                'total_posts' => 0,
-                'total_members' => 0,
-                'last_member_username' => null,
-            ];
+            return ['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0, 'last_member_username' => null];
         }
     }
 
@@ -318,20 +400,61 @@ class LayoutDataService
         }
     }
 
-    public function countPendingReports(): int
+    /** Bekleyen şikayet sayısı. $user verilirse yalnızca mod.view_reports kapsamındaki forumlar (kapsamsız kayıtlar yalnız admin); null = global (eski davranış). */
+    public function countPendingReports(?User $user = null): int
     {
         try {
-            return (int) PostReport::where('status', PostReport::STATUS_PENDING)->count();
+            $q = PostReport::where('status', PostReport::STATUS_PENDING);
+            if ($user !== null) {
+                $scope = \App\Services\Moderation\ModPermissionService::forumIdsFor($user, 'mod.view_reports');
+                if ($scope !== '*') {
+                    if ($scope === []) {
+                        return 0;
+                    }
+                    $q->whereIn('forum_id', $scope);
+                }
+            }
+            return (int) $q->count();
         } catch (\Throwable $e) {
             return 0;
         }
     }
 
-    /** Admin onayı bekleyen üye sayısı (approved_at boş). "Kayıt için yönetici onayı gerekli" açıkken kayıt olup henüz onaylanmamış kullanıcılar. */
-    public function countPendingApprovals(): int
+    /** Onay bekleyen üye sayısı (approved_at boş). $user verilirse mod.approve_user (global) şart; yoksa 0. */
+    public function countPendingApprovals(?User $user = null): int
     {
         try {
+            if ($user !== null && !\App\Services\Moderation\ModPermissionService::can($user, 'mod.approve_user')) {
+                return 0;
+            }
             return (int) User::whereNull('approved_at')->where('role_id', 3)->where('is_banned', 0)->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /** Onay bekleyen içerik (is_approved=0 konu + mesaj), yalnızca approve_thread/approve_post kapsamındaki forumlarda. */
+    public function countPendingContent(User $user): int
+    {
+        try {
+            $total = 0;
+            foreach (['topics' => 'mod.approve_thread', 'posts' => 'mod.approve_post'] as $table => $key) {
+                $scope = \App\Services\Moderation\ModPermissionService::forumIdsFor($user, $key);
+                if ($scope === []) {
+                    continue;
+                }
+                $q = DB::table($table)->where($table . '.is_approved', 0)->whereNull($table . '.deleted_at');
+                if ($table === 'posts') {
+                    $q->join('topics', 'topics.id', '=', 'posts.topic_id');
+                    if ($scope !== '*') {
+                        $q->whereIn('topics.forum_id', $scope);
+                    }
+                } elseif ($scope !== '*') {
+                    $q->whereIn('forum_id', $scope);
+                }
+                $total += (int) $q->count();
+            }
+            return $total;
         } catch (\Throwable $e) {
             return 0;
         }

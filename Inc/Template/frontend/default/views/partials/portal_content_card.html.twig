@@ -1,4 +1,4 @@
-{# Tek kart – portal_content_block içinde kullanılır #}
+{# Tek kart – portal.html.twig içinde kullanılır #}
 {% set itemType = item.item_type ?? 'topic' %}
 {% set itemUrl = itemType == 'article' ? core_url(article_url_path_by_id(item.id ?? 0)) : topic_url(item) %}
 {% set rawSnippet = (item.first_body_html|default(''))|striptags %}

@@ -12,7 +12,7 @@
 {% set class = (zone == 'sidebar' or zone == 'hero') ? 'flex flex-wrap gap-2' : 'flex items-center gap-2' %}
 <div class="{{ class }}">
   {% for l in links %}
-  <a href="{{ core_e(l.url) }}" target="_blank" rel="noopener noreferrer" class="{{ linkClass }}" title="{{ core_e(l.label) }}"><i class="fa {{ l.icon }}"></i></a>
+  <a href="{{ core_e(l.url) }}" target="_blank" rel="noopener noreferrer" class="{{ linkClass }}" title="{{ core_e(l.label) }}" aria-label="{{ core_e(l.label) }}"><i class="fa {{ l.icon }}" aria-hidden="true"></i></a>
   {% endfor %}
 </div>
 {% endif %}

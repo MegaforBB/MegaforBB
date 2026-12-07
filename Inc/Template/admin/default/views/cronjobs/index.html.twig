@@ -39,9 +39,9 @@
             <table class="table table-vcenter card-table table-striped">
                 <thead>
                     <tr>
-                        <th>{{ lang('admin.cronjobs.col_task') }}</th>
-                        <th>{{ lang('admin.cronjobs.col_schedule') }}</th>
-                        <th>{{ lang('admin.cronjobs.col_status') }}</th>
+                        <th scope="col">{{ lang('admin.cronjobs.col_task') }}</th>
+                        <th scope="col">{{ lang('admin.cronjobs.col_schedule') }}</th>
+                        <th scope="col">{{ lang('admin.cronjobs.col_status') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -77,18 +77,18 @@
         btn.addEventListener('click', function() {
             if (this.disabled) return;
             this.disabled = true;
-            outPre.textContent = 'Running…';
+            outPre.textContent = '{{ lang('admin.cronjobs.js_running')|e('js') }}';
             outWrap.style.display = 'block';
             var fd = new FormData();
             fd.append('_token', csrfEl ? csrfEl.value : '');
             fetch(url, { method: 'POST', body: fd })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    outPre.textContent = data.output || (data.message || 'No output');
+                    outPre.textContent = data.output || (data.message || '{{ lang('admin.cronjobs.js_no_output')|e('js') }}');
                     if (data.success) outPre.classList.add('text-success'); else outPre.classList.remove('text-success');
                 })
                 .catch(function(err) {
-                    outPre.textContent = 'Error: ' + (err && err.message ? err.message : 'Request failed');
+                    outPre.textContent = '{{ lang('admin.cronjobs.js_error', {message: '__MSG__'})|e('js') }}'.replace('__MSG__', (err && err.message ? err.message : '{{ lang('admin.cronjobs.js_request_failed')|e('js') }}'));
                 })
                 .finally(function() {
                     btn.disabled = false;

@@ -1,0 +1,32 @@
+<?php
+
+/** Makale modülü yönetim ekranı */
+return [
+    'admin.menu.articles' => 'Makaleler',
+    'admin.articles.title' => 'Makaleler',
+    'admin.articles.categories' => 'Makale kategorileri',
+    'admin.articles.categories_hint' => 'Kategori eklemek/düzenlemek için Forumlar ekranında kategoriyi "makale kategorisi" olarak işaretleyin.',
+    'admin.articles.col_title' => 'Başlık',
+    'admin.articles.col_author' => 'Yazar',
+    'admin.articles.col_forum' => 'Kategori / Forum',
+    'admin.articles.col_date' => 'Tarih',
+    'admin.articles.col_views' => 'Görüntülenme',
+    'admin.articles.empty' => 'Henüz makale yok.',
+    'admin.articles.settings' => 'Makale ayarları',
+    'admin.articles.all_forums' => 'Tüm makale bölümleri',
+    'admin.articles.selected' => 'seçili',
+    'admin.articles.bulk_action' => 'Toplu işlem seçin…',
+    'admin.articles.act_move' => 'Başka makale bölümüne taşı',
+    'admin.articles.act_lock' => 'Kilitle',
+    'admin.articles.act_unlock' => 'Kilidi aç',
+    'admin.articles.act_delete' => 'Sil',
+    'admin.articles.pick_target' => 'Hedef makale bölümü…',
+    'admin.articles.apply' => 'Uygula',
+    'admin.articles.select_all' => 'Tümünü seç',
+    'admin.articles.confirm_delete' => 'Seçili makaleler silinsin mi?',
+    'admin.articles.bulk_invalid' => 'İşlem yapılamadı (seçim, hedef veya yetki geçersiz).',
+    'admin.articles.bulk_done' => ':n makale işlendi.',
+    'admin.forums.badge_article_cat' => 'Makale kategorisi',
+    'admin.forums.badge_article_forum' => 'Makale bölümü',
+    'admin.forums.badge_forum_cat' => 'Forum kategorisi',
+];

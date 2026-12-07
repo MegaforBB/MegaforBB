@@ -166,6 +166,10 @@ class AdminPrefixController extends AdminController
 
     public function store(): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/prefixes'));
+            return;
+        }
         $name = trim((string) ($_POST['name'] ?? ''));
         $slug = $name !== '' ? \Forecor\Core\Str::slug($name) . '-' . time() : '';
         $categoryId = (int) ($_POST['category_id'] ?? 0);
@@ -212,6 +216,10 @@ class AdminPrefixController extends AdminController
 
     public function update(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/prefixes'));
+            return;
+        }
         $prefix = Prefix::findOrFail((int) $id);
         $categoryId = (int) ($_POST['category_id'] ?? 0);
         $prefix->name = (string) ($_POST['name'] ?? '');
@@ -234,6 +242,10 @@ class AdminPrefixController extends AdminController
 
     public function delete(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/prefixes'));
+            return;
+        }
         $prefix = Prefix::findOrFail((int) $id);
         TopicPrefixScopeService::deletePrefixFromScopeTables((int) $prefix->id);
         $prefix->delete();

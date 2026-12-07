@@ -20,13 +20,13 @@
         {% if flash('success') %}
         <div class="alert alert-success alert-dismissible" role="alert">
             <div class="d-flex"><i class="ti ti-check me-2"></i><div>{{ flash('success')|e }}</div></div>
-            <a class="btn-close" data-bs-dismiss="alert" aria-label="Close"></a>
+            <a class="btn-close" data-bs-dismiss="alert" aria-label="{{ lang('admin.sys_settings.alert_close')|e('html_attr') }}"></a>
         </div>
         {% endif %}
         {% if flash('error') %}
         <div class="alert alert-danger alert-dismissible" role="alert">
             <div class="d-flex"><i class="ti ti-alert-circle me-2"></i><div>{{ flash('error')|e }}</div></div>
-            <a class="btn-close" data-bs-dismiss="alert" aria-label="Close"></a>
+            <a class="btn-close" data-bs-dismiss="alert" aria-label="{{ lang('admin.sys_settings.alert_close')|e('html_attr') }}"></a>
         </div>
         {% endif %}
 
@@ -39,13 +39,13 @@
                 <table class="table table-vcenter card-table">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.languages.code')|e }}</th>
-                            <th>{{ lang('admin.languages.name')|e }}</th>
-                            <th>{{ lang('admin.languages.native_name')|e }}</th>
-                            <th>{{ lang('admin.languages.direction')|e }}</th>
-                            <th>{{ lang('admin.languages.key_count') }}</th>
-                            <th>{{ lang('admin.common.status')|e }}</th>
-                            <th class="text-end">{{ lang('admin.common.actions')|e }}</th>
+                            <th scope="col">{{ lang('admin.languages.code')|e }}</th>
+                            <th scope="col">{{ lang('admin.languages.name')|e }}</th>
+                            <th scope="col">{{ lang('admin.languages.native_name')|e }}</th>
+                            <th scope="col">{{ lang('admin.languages.direction')|e }}</th>
+                            <th scope="col">{{ lang('admin.languages.key_count') }}</th>
+                            <th scope="col">{{ lang('admin.common.status')|e }}</th>
+                            <th scope="col" class="text-end">{{ lang('admin.common.actions')|e }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -67,15 +67,15 @@
                             <td class="text-end">
                                 <div class="btn-list flex-nowrap justify-content-end">
                                     <a href="{{ core_url(adminPath ~ '/languages/edit/' ~ (lang_item.code ?? '')|e('url')) }}" class="btn btn-sm btn-primary"><i class="ti ti-language me-1"></i> {{ lang('admin.languages.edit_translations')|e }}</a>
-                                    <a href="{{ core_url(adminPath ~ '/languages/export/' ~ (lang_item.code ?? '')|e('url')) }}" class="btn btn-sm btn-outline-secondary" title="{{ lang('admin.languages.export')|e }}"><i class="ti ti-download"></i></a>
+                                    <a href="{{ core_url(adminPath ~ '/languages/export/' ~ (lang_item.code ?? '')|e('url')) }}" class="btn btn-sm btn-outline-secondary" title="{{ lang('admin.languages.export')|e }}" aria-label="{{ lang('admin.languages.export')|e }}"><i aria-hidden="true" class="ti ti-download"></i></a>
                                     {% if not lang_item.is_default %}
                                     <form action="{{ core_url(adminPath ~ '/languages/set-default/' ~ (lang_item.code ?? '')|e('url')) }}" method="post" class="d-inline">
                                         {{ core_csrf_field()|raw }}
-                                        <button type="submit" class="btn btn-sm btn-outline-info" title="{{ lang('admin.languages.set_default')|e }}"><i class="ti ti-star"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-info" title="{{ lang('admin.languages.set_default')|e }}" aria-label="{{ lang('admin.languages.set_default')|e }}"><i aria-hidden="true" class="ti ti-star"></i></button>
                                     </form>
-                                    <form action="{{ core_url(adminPath ~ '/languages/delete/' ~ (lang_item.code ?? '')|e('url')) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.languages.delete_confirm')|e('js') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/languages/delete/' ~ (lang_item.code ?? '')|e('url')) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.languages.delete_confirm')|e('html_attr') }}" data-confirm-type="typed" data-confirm-word="delete">
                                         {{ core_csrf_field()|raw }}
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ lang('admin.common.delete')|e }}"><i class="ti ti-trash"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ lang('admin.common.delete')|e }}" aria-label="{{ lang('admin.common.delete')|e }}"><i aria-hidden="true" class="ti ti-trash"></i></button>
                                     </form>
                                     {% endif %}
                                 </div>

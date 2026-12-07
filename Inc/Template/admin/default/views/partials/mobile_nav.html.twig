@@ -1,0 +1,62 @@
+{# Mobil çekmece (<992px): rail + alt menü yerine tam gezinme, grup -> alt öğe akordeonu, tüm topbar eylemleri. #}
+{% set adminPath = adminPath ?? env('ADMIN_PATH', 'admin') %}
+{% set navGroups = adminNavGroups ?? [] %}
+{% set adminActiveGroup = adminActiveGroup ?? 'home' %}
+{% set adminActiveChildUrl = adminActiveChildUrl ?? '' %}
+{% set attackModeOn = attackModeOn ?? false %}
+<div class="adm-drawer" id="adm-drawer" role="dialog" aria-modal="true" inert aria-label="{{ core_e(lang('admin.a11y.mobile_nav')) }}" tabindex="-1">
+    <div class="adm-drawer-head">
+        <a class="adm-drawer-brand" href="{{ core_url(adminPath) }}">MegaforBB</a>
+        <button type="button" class="adm-drawer-close" data-adm-drawer-close aria-label="{{ core_e(lang('admin.a11y.close_menu')) }}"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div class="adm-drawer-label" id="adm-drawer-lbl-menu">{{ core_e(lang('admin.a11y.menu_group')) }}</div>
+    <nav aria-labelledby="adm-drawer-lbl-menu">
+    {% for group in navGroups %}
+        {% set isActive = adminActiveGroup == group.id %}
+        {% if group.children is defined and group.children is not empty %}
+            <button type="button" class="adm-drawer-group{{ isActive ? ' is-current' : '' }}" aria-expanded="{{ isActive ? 'true' : 'false' }}" aria-controls="adm-drawer-sub-{{ group.id }}">
+                <i class="ti {{ group.icon }}" aria-hidden="true"></i>
+                <span>{{ core_e(group.label) }}</span>
+                <i class="ti ti-chevron-down adm-chev" aria-hidden="true"></i>
+            </button>
+            <ul class="adm-drawer-sub" id="adm-drawer-sub-{{ group.id }}"{% if not isActive %} hidden{% endif %}>
+                {% for child in group.children %}
+                    {% if child.separator|default(false) %}
+                        <li role="separator" class="adm-drawer-sep"></li>
+                    {% elseif child.heading is defined and child.heading %}
+                        <li class="adm-drawer-heading">{{ core_e(child.heading) }}</li>
+                    {% else %}
+                        {% set isShortcut = child.shortcut|default(false) %}
+                        <li><a class="adm-drawer-link" href="{{ child.url }}"{% if not isShortcut and adminActiveChildUrl != '' and adminActiveChildUrl == child.url %} aria-current="page"{% endif %}>{{ core_e(child.label) }}{% if isShortcut %} <i class="ti ti-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden">({{ core_e(lang('admin.acp.shortcut')) }})</span>{% endif %}</a></li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        {% else %}
+            <a class="adm-drawer-link" href="{{ group.url }}"{% if isActive %} aria-current="page"{% endif %}>
+                <i class="ti {{ group.icon }}" aria-hidden="true"></i><span>{{ core_e(group.label) }}</span>
+            </a>
+        {% endif %}
+    {% endfor %}
+    </nav>
+    <div class="adm-drawer-sep" role="separator"></div>
+    <div class="adm-drawer-label" id="adm-drawer-lbl-actions">{{ core_e(lang('admin.a11y.quick_actions')) }}</div>
+    <div role="group" aria-labelledby="adm-drawer-lbl-actions">
+        <button type="button" class="adm-drawer-action" data-adm-drawer-close data-adm-drawer-keepfocus data-bs-toggle="modal" data-bs-target="#adminClearCacheModal">
+            <i class="ti ti-eraser" aria-hidden="true"></i><span>{{ lang('admin.navbar.clear_cache') }}</span>
+        </button>
+        <a class="adm-drawer-link" href="{{ core_url(adminPath ~ '/rebuild') }}">
+            <i class="ti ti-refresh" aria-hidden="true"></i><span>{{ lang('admin.navbar.system_rebuild') }}</span>
+        </a>
+        <form action="{{ core_url(adminPath ~ '/security/toggle-attack-mode') }}" method="post"
+              data-confirm="{{ (attackModeOn ? lang('admin.confirm.attack_off') : lang('admin.confirm.attack_on'))|e('html_attr') }}" data-confirm-type="danger">
+            {{ core_csrf_field('admin_security')|raw }}
+            <button type="submit" class="adm-drawer-action" aria-pressed="{{ attackModeOn ? 'true' : 'false' }}">
+                <i class="ti ti-shield{{ attackModeOn ? '-check' : '' }}" aria-hidden="true"></i>
+                <span>{{ attackModeOn ? lang('admin.navbar.attack_mode_on') : lang('admin.navbar.attack_mode_off') }}</span>
+            </button>
+        </form>
+        <a class="adm-drawer-link" href="{{ core_url('') }}" target="_blank" rel="noopener">
+            <i class="ti ti-external-link" aria-hidden="true"></i><span>{{ core_e(admin__('header.go_to_site')) }}</span>
+        </a>
+    </div>
+</div>

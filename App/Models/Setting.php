@@ -65,6 +65,7 @@ class Setting extends Model
         } else {
             static::create(['key' => $key, 'value' => $value, 'group' => $group]);
         }
+        \Forecor\Core\Application::clearSettingCache($key);
         try {
             Cache::forget(self::CACHE_PREFIX . $key);
         } catch (\Throwable $e) {

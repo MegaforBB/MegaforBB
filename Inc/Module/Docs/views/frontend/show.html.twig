@@ -1,0 +1,217 @@
+{% extends 'base.html.twig' %}
+{% set docTitle = docTitle ?? 'Documentation' %}
+{% set sectionTree = sectionTree ?? [] %}
+{% set breadcrumb = breadcrumb ?? [] %}
+{% block content %}
+<style>
+/* GitHub Docs (Primer) görünümü */
+.gd{--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--bg:#fff;--sub:#f6f8fa;--link:#0969da;--acc:#fd8c73;--hov:#eff2f5;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--fg);background:var(--bg);font-size:16px;line-height:1.5;margin:16px auto 40px;max-width:1440px;border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.gd *{box-sizing:border-box}.gd a{color:var(--link);text-decoration:none}.gd a:hover{text-decoration:underline}
+.gd-top{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--bd);background:var(--bg)}
+.gd-brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;color:var(--fg)!important;white-space:nowrap}
+.gd-brand svg{fill:var(--fg)}.gd-brand small{color:var(--mut);font-weight:400;border-left:1px solid var(--bd);padding-left:10px}
+.gd-search{position:relative;flex:1;max-width:560px;margin:0 auto}
+.gd-search input{width:100%;height:36px;border:1px solid var(--bd);border-radius:6px;padding:0 44px 0 34px;font:inherit;font-size:14px;background:var(--sub);color:var(--fg)}
+.gd-search input:focus{outline:2px solid var(--link);outline-offset:-1px;background:var(--bg)}
+.gd-search>svg{position:absolute;left:10px;top:10px;fill:var(--mut);pointer-events:none}
+.gd-search kbd{position:absolute;right:8px;top:7px;border:1px solid var(--bd);border-radius:4px;padding:0 6px;font-size:12px;color:var(--mut);background:var(--bg)}
+.gd-res{display:none;position:absolute;left:0;right:0;top:42px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(140,149,159,.3);z-index:30;max-height:360px;overflow:auto}
+.gd-res a{display:block;padding:8px 14px;color:var(--fg)}.gd-res a:hover,.gd-res a.hl{background:var(--hov);text-decoration:none}.gd-res small{display:block;color:var(--mut)}
+.gd-res .none{padding:12px 14px;color:var(--mut);font-size:14px}
+.gd-burger{display:none;border:1px solid var(--bd);background:var(--bg);border-radius:6px;height:36px;padding:0 10px;cursor:pointer;color:var(--fg)}
+.gd-body{display:grid;grid-template-columns:21rem minmax(0,1fr) 15.5rem;align-items:start}
+.gd-side{position:sticky;top:0;max-height:100vh;overflow:auto;padding:16px 8px 32px 16px;border-right:1px solid var(--bd);background:var(--bg)}
+.gd-nav,.gd-pages{list-style:none;margin:0;padding:0}
+.gd-grp>details>summary{display:flex;align-items:center;gap:4px;list-style:none;cursor:pointer;padding:6px 8px;border-radius:6px;font-size:14px;font-weight:600;color:var(--fg)}
+.gd-grp>details>summary::-webkit-details-marker{display:none}
+.gd-grp>details>summary:hover{background:var(--hov)}
+.gd-grp summary a{color:var(--fg)!important;flex:1}.gd-grp summary a:hover{text-decoration:none}
+.gd-chev svg{fill:var(--mut);transition:transform .15s;display:block}
+.gd-grp>details[open]>summary .gd-chev svg{transform:rotate(90deg)}
+.gd-pages{margin:2px 0 6px 20px;border-left:1px solid var(--bd)}
+.gd-pages a{display:block;padding:5px 12px;margin-left:-1px;border-left:2px solid transparent;font-size:14px;color:var(--fg);border-radius:0 6px 6px 0}
+.gd-pages a:hover{background:var(--hov);text-decoration:none}
+.gd-pages a.on{border-left-color:var(--acc);font-weight:600;background:var(--hov)}
+.gd-d1,.gd-d2{margin-left:20px;border-left:1px solid var(--bd)}
+.gd-main{padding:32px 40px 48px;min-width:0}
+.gd-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:0 0 20px;padding:0;list-style:none;font-size:13px;line-height:20px;color:var(--mut)}
+.gd-crumb li{display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.gd-crumb li+li::before{content:"/";margin:0 8px;color:var(--bd);flex:none}
+.gd-crumb a,.gd-crumb [aria-current]{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:0;color:var(--mut)}
+.gd-crumb a{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gd-crumb a:hover{color:var(--link);text-decoration:underline;text-underline-offset:2px}
+.gd-crumb a svg{fill:currentColor;flex:none;display:block}
+.gd-crumb [aria-current]{color:var(--fg);font-weight:600}
+.gd-art{max-width:50rem}
+.gd-art h1{font-size:2.5rem;line-height:1.2;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
+.gd-meta{font-size:14px;color:var(--mut);margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--bd)}
+.gd-md{font-size:16px;line-height:1.5;word-wrap:break-word}
+.gd-md>*:first-child{margin-top:0}
+.gd-md h2,.gd-md h3,.gd-md h4{position:relative;font-weight:600;line-height:1.25;margin:32px 0 16px}
+.gd-md h2{font-size:1.5rem;padding-bottom:.3em;border-bottom:1px solid var(--bd)}
+.gd-md h3{font-size:1.25rem}.gd-md h4{font-size:1rem}
+.gd-md .gd-a{position:absolute;left:-24px;top:50%;transform:translateY(-50%);width:20px;opacity:0;color:var(--mut)}
+.gd-md h2:hover .gd-a,.gd-md h3:hover .gd-a,.gd-md h4:hover .gd-a{opacity:1}
+.gd-md p,.gd-md ul,.gd-md ol,.gd-md table,.gd-md pre,.gd-md blockquote,.gd-md details{margin:0 0 16px}
+.gd-md ul,.gd-md ol{padding-left:2em}.gd-md ul{list-style:disc}.gd-md ol{list-style:decimal}.gd-md ul ul{list-style:circle}.gd-md li+li{margin-top:.25em}
+.gd-md a{text-decoration:underline;text-underline-offset:2px}
+.gd-md img{max-width:100%;height:auto;border:1px solid var(--bd);border-radius:6px}
+.gd-md code{padding:.2em .4em;font-size:85%;background:rgba(129,139,152,.12);border-radius:6px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+.gd-md pre{position:relative;padding:16px;overflow:auto;font-size:85%;line-height:1.45;background:var(--sub);border:1px solid var(--bd);border-radius:6px}
+.gd-md pre code{padding:0;background:none;font-size:100%}
+.gd-copy{position:absolute;top:8px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:6px;background:var(--bg);cursor:pointer;opacity:0;transition:opacity .1s;color:var(--mut)}
+.gd-md pre:hover .gd-copy,.gd-copy:focus{opacity:1}.gd-copy svg{fill:currentColor}
+.gd-md blockquote{padding:0 1em;color:var(--mut);border-left:.25em solid var(--bd)}
+.gd-md table{display:block;width:max-content;max-width:100%;overflow:auto;border-collapse:collapse}
+.gd-md th,.gd-md td{padding:6px 13px;border:1px solid var(--bd)}.gd-md th{font-weight:600;background:var(--sub)}.gd-md tr:nth-child(2n) td{background:var(--sub)}
+.gd-md hr{height:.25em;margin:24px 0;background:var(--bd);border:0}
+.gd-empty{padding:48px 0;text-align:center;color:var(--mut)}
+.gd-help{margin-top:48px;padding:20px 24px;border:1px solid var(--bd);border-radius:6px;background:var(--sub)}
+.gd-help h2{font-size:16px;margin:0 0 12px;font-weight:600}
+.gd-help .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.gd-btn:hover{background:var(--hov);text-decoration:none}.gd-btn svg{fill:var(--mut)}
+.gd-help .sub{margin-top:16px;padding-top:16px;border-top:1px solid var(--bd);font-size:14px;color:var(--mut)}
+.gd-pn{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px}
+.gd-pn a{display:block;padding:14px 16px;border:1px solid var(--bd);border-radius:6px;color:var(--fg)}
+.gd-pn a:hover{border-color:var(--link);text-decoration:none}.gd-pn small{display:block;color:var(--mut);font-size:12px;margin-bottom:2px}.gd-pn .n{text-align:right}
+.gd-toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:32px 16px 32px 0;font-size:14px}
+.gd-toc h2{font-size:14px;font-weight:600;margin:0 0 8px;padding:0 0 0 12px}
+.gd-toc a{display:block;padding:4px 12px;border-left:2px solid transparent;color:var(--fg)}
+.gd-toc a:hover{background:var(--hov);text-decoration:none}.gd-toc a.l3{padding-left:28px}
+.gd-toc a.on{border-left-color:var(--acc);font-weight:600}
+.gd-mtoc{display:none;margin:0 0 24px;border:1px solid var(--bd);border-radius:6px}
+.gd-mtoc summary{padding:10px 14px;font-weight:600;font-size:14px;cursor:pointer}.gd-mtoc div{padding:0 0 8px}.gd-mtoc a{display:block;padding:4px 14px;font-size:14px}
+@media(max-width:1200px){.gd-body{grid-template-columns:19rem minmax(0,1fr)}.gd-toc{display:none}.gd-mtoc.has{display:block}}
+@media(max-width:860px){.gd-body{grid-template-columns:1fr}.gd-burger{display:inline-flex;align-items:center}.gd-side{display:none;position:static;max-height:none;border-right:0;border-bottom:1px solid var(--bd)}.gd-side.open{display:block}.gd-main{padding:20px 16px 32px}.gd-art h1{font-size:2rem}.gd-top{padding:10px 12px;flex-wrap:wrap}.gd-search{order:3;flex-basis:100%;max-width:none}.gd-brand small{display:none}.gd-pn{grid-template-columns:1fr}}
+</style>
+<div class="gd">
+  <header class="gd-top">
+    <button class="gd-burger" type="button" id="gd-burger" aria-controls="gd-side" aria-expanded="false" aria-label="{{ core__('docs.menu')|e('html_attr') }}">☰</button>
+    <a class="gd-brand" href="{{ core_url('documentation') }}">
+      <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></svg>
+      <span>{{ docTitle }}</span>
+    </a>
+    <div class="gd-search" role="search">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+      <input id="gd-q" type="search" autocomplete="off" placeholder="{{ core__('docs.search_ph')|e('html_attr') }}" aria-label="{{ core__('docs.search_ph')|e('html_attr') }}" aria-controls="gd-res">
+      <kbd aria-hidden="true">/</kbd>
+      <div class="gd-res" id="gd-res" role="listbox"></div>
+    </div>
+  </header>
+  <div class="gd-body">
+    <nav class="gd-side" id="gd-side" aria-label="{{ docTitle|e('html_attr') }}">
+      {% include '@Docs/frontend/_nav.html.twig' with { tree: sectionTree, currentSection: currentSection, currentPage: currentPage } only %}
+    </nav>
+    <main class="gd-main">
+      {% if breadcrumb is not empty %}
+      {# Makale sayfasıyla birebir aynı breadcrumb (Tailwind sınıfları; satır içi CSS yok) #}
+      <nav aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}" class="mb-6">
+        <ol class="flex items-center gap-2 flex-wrap text-sm text-gray-500 font-medium">
+          <li><a href="{{ core_url('') }}" class="hover:text-[#1a252f] transition-colors">{{ core__('common.home') }}</a></li>
+          <li><i class="fa-solid fa-chevron-right text-[10px] opacity-70"></i></li>
+          <li><a href="{{ core_url('documentation') }}" class="hover:text-[#1a252f] transition-colors">{{ docTitle }}</a></li>
+          {% for item in breadcrumb %}
+          <li><i class="fa-solid fa-chevron-right text-[10px] opacity-70"></i></li>
+          {% if item.path and not loop.last %}<li><a href="{{ core_url('documentation/' ~ item.path) }}" class="hover:text-[#1a252f] transition-colors">{{ item.title }}</a></li>
+          {% else %}<li class="text-gray-900 truncate max-w-[200px] sm:max-w-md" title="{{ item.title|e('html_attr') }}"{% if loop.last %} aria-current="page"{% endif %}>{{ item.title }}</li>{% endif %}
+          {% endfor %}
+        </ol>
+      </nav>
+      {% endif %}
+      <article class="gd-art">
+        <h1>{{ currentPage ? currentPage.title : (currentSection ? currentSection.title : docTitle) }}</h1>
+        {% if currentPage and currentPage.updated_at %}<div class="gd-meta">{{ core__('docs.updated') }}: {{ currentPage.updated_at|date('Y-m-d') }}</div>{% endif %}
+        <details class="gd-mtoc" id="gd-mtoc"><summary>{{ core__('docs.toc') }}</summary><div></div></details>
+        <div class="gd-md" id="gd-md">
+          {% if content is not empty %}{{ core_sanitize_html(content)|raw }}{% else %}<div class="gd-empty">{{ core__('docs.empty') }}</div>{% endif %}
+        </div>
+
+        {% if currentPage %}
+        <section class="gd-help" aria-labelledby="gd-help-h">
+          <h2 id="gd-help-h">{{ core__('docs.helpful') }}</h2>
+          <div class="row" id="gd-vote">
+            <button type="button" class="gd-btn" data-v="1"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M8.834.066c.763.087 1.5.295 2.01.884.505.581.656 1.378.656 2.3 0 .5-.1 1.11-.2 1.75h2.2a2 2 0 0 1 1.952 2.43l-1.1 5A2 2 0 0 1 12.4 14H5.5a.75.75 0 0 1-.75-.75V7.1c0-.2.08-.39.22-.53l3-3a.76.76 0 0 0 .18-.31V.75a.75.75 0 0 1 .75-.75ZM3.25 7.5v5.75H1.5V7.5Z"/></svg> {{ core__('docs.yes') }}</button>
+            <button type="button" class="gd-btn" data-v="0"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M7.166 15.934c-.763-.087-1.5-.295-2.01-.884-.505-.581-.656-1.378-.656-2.3 0-.5.1-1.11.2-1.75H2.5a2 2 0 0 1-1.952-2.43l1.1-5A2 2 0 0 1 3.6 2h6.9a.75.75 0 0 1 .75.75V8.9c0 .2-.08.39-.22.53l-3 3a.76.76 0 0 0-.18.31v2.51a.75.75 0 0 1-.75.75ZM12.75 8.5V2.75h1.75V8.5Z"/></svg> {{ core__('docs.no') }}</button>
+          </div>
+          <div class="sub">
+            <a class="gd-btn" href="{{ user ? core_url('contribute/doc/' ~ currentPage.id) : core_url('login') }}"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354Z"/></svg> {{ core__('docs.suggest') }}</a>
+            <span style="margin-left:8px">{{ core__('docs.contribute_hint') }}</span>
+          </div>
+        </section>
+        {% endif %}
+
+        {% if prevPage or nextPage %}
+        <nav class="gd-pn" aria-label="{{ core__('docs.pager')|e('html_attr') }}">
+          {% if prevPage %}<a href="{{ core_url('documentation/' ~ prevPage.href) }}"><small>← {{ core__('docs.prev') }}</small>{{ prevPage.title }}</a>{% else %}<span></span>{% endif %}
+          {% if nextPage %}<a class="n" href="{{ core_url('documentation/' ~ nextPage.href) }}"><small>{{ core__('docs.next') }} →</small>{{ nextPage.title }}</a>{% endif %}
+        </nav>
+        {% endif %}
+      </article>
+    </main>
+    <aside class="gd-toc" id="gd-toc" aria-label="{{ core__('docs.toc')|e('html_attr') }}"></aside>
+  </div>
+</div>
+<script>
+(function () {
+  var md = document.getElementById('gd-md'), toc = document.getElementById('gd-toc'), mtoc = document.getElementById('gd-mtoc');
+  var T = { copy: {{ core__('docs.copy')|json_encode|raw }}, toc: {{ core__('docs.toc')|json_encode|raw }}, thanks: {{ core__('docs.thanks')|json_encode|raw }}, none: {{ core__('docs.no_results')|json_encode|raw }} };
+  var LINK = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="m7.775 3.275 1.25-1.25a3.5 3.5 0 1 1 4.95 4.95l-2.5 2.5a3.5 3.5 0 0 1-4.95 0 .751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018 1.998 1.998 0 0 0 2.83 0l2.5-2.5a2.002 2.002 0 0 0-2.83-2.83l-1.25 1.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042Zm-4.69 9.64a1.998 1.998 0 0 0 2.83 0l1.25-1.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-1.25 1.25a3.5 3.5 0 1 1-4.95-4.95l2.5-2.5a3.5 3.5 0 0 1 4.95 0 .751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018 1.998 1.998 0 0 0-2.83 0l-2.5 2.5a1.998 1.998 0 0 0 0 2.83Z"/></svg>';
+  var COPY = '<svg viewBox="0 0 16 16" width="16" height="16"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>';
+  var CHECK = '<svg viewBox="0 0 16 16" width="16" height="16"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>';
+
+  if (md) {
+    var hs = md.querySelectorAll('h2,h3'), html = '';
+    hs.forEach(function (el, i) {
+      el.id = el.id || 's' + i;
+      html += '<a class="' + (el.tagName === 'H3' ? 'l3' : 'l2') + '" href="#' + el.id + '">' + el.textContent.replace(/[<>&"]/g, '') + '</a>';
+      var a = document.createElement('a'); a.className = 'gd-a'; a.href = '#' + el.id; a.innerHTML = LINK; a.setAttribute('aria-label', el.textContent); el.appendChild(a);
+    });
+    if (hs.length) {
+      toc.innerHTML = '<h2>' + T.toc + '</h2>' + html;
+      mtoc.querySelector('div').innerHTML = html; mtoc.classList.add('has');
+      if ('IntersectionObserver' in window) {
+        var links = toc.querySelectorAll('a'), io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (l) { l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id); }); });
+        }, { rootMargin: '0px 0px -75% 0px' });
+        hs.forEach(function (el) { io.observe(el); });
+      }
+    }
+    md.querySelectorAll('pre').forEach(function (pre) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'gd-copy'; b.innerHTML = COPY; b.setAttribute('aria-label', T.copy);
+      b.onclick = function () {
+        var c = pre.querySelector('code') || pre;
+        if (navigator.clipboard) navigator.clipboard.writeText(c.innerText).then(function () { b.innerHTML = CHECK; setTimeout(function () { b.innerHTML = COPY; }, 1500); });
+      };
+      pre.appendChild(b);
+    });
+  }
+
+  /* Arama: tüm sayfa başlıkları (istemci tarafı) + Enter ile site araması */
+  var q = document.getElementById('gd-q'), res = document.getElementById('gd-res'), idx = -1;
+  var pages = Array.prototype.map.call(document.querySelectorAll('#gd-side .gd-pages a'), function (a) { return { t: a.textContent.trim(), k: a.dataset.t, s: a.dataset.s, h: a.getAttribute('href') }; });
+  function show(v) {
+    v = v.trim().toLowerCase(); idx = -1;
+    if (!v) { res.style.display = 'none'; return; }
+    var hit = pages.filter(function (p) { return p.k.indexOf(v) > -1; }).slice(0, 8);
+    res.innerHTML = hit.length ? hit.map(function (p) { return '<a href="' + p.h + '">' + p.t.replace(/[<>&]/g, '') + '<small>' + (p.s || '').replace(/[<>&]/g, '') + '</small></a>'; }).join('') : '<div class="none">' + T.none + '</div>';
+    res.style.display = 'block';
+  }
+  q.addEventListener('input', function () { show(q.value); });
+  q.addEventListener('keydown', function (e) {
+    var items = res.querySelectorAll('a');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach(function (a, i) { a.classList.toggle('hl', i === idx); }); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[idx]) location.href = items[idx].href; else if (items[0] && items.length === 1) location.href = items[0].href; else if (q.value.trim()) location.href = {{ core_url('search')|json_encode|raw }} + '?q=' + encodeURIComponent(q.value.trim()) + '&type=docs'; }
+    else if (e.key === 'Escape') { res.style.display = 'none'; q.blur(); }
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.gd-search')) res.style.display = 'none'; });
+  document.addEventListener('keydown', function (e) { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || '')) && !e.target.isContentEditable) { e.preventDefault(); q.focus(); } });
+
+  var bg = document.getElementById('gd-burger'), sd = document.getElementById('gd-side');
+  if (bg) bg.onclick = function () { bg.setAttribute('aria-expanded', sd.classList.toggle('open')); };
+  var vote = document.getElementById('gd-vote');
+  if (vote) vote.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) vote.innerHTML = '<span style="color:var(--mut)">' + T.thanks + '</span>'; });
+})();
+</script>
+{% endblock %}

@@ -87,6 +87,43 @@ final class PluginLoader
     }
 
     /**
+     * Çekirdek modüller (Inc/Module/<Ad>): eklenti değil; her zaman yüklenir, kapatılamaz/kaldırılamaz.
+     * Her modül kendi routes.php, views/ (Twig "@Ad"), Controllers/, Models/ ve migrasyonlarına sahiptir.
+     *
+     * @return array<string, string> ad => dizin
+     */
+    public static function getModules(string $basePath): array
+    {
+        $out = [];
+        foreach (glob(rtrim($basePath, \DIRECTORY_SEPARATOR) . '/Inc/Module/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $out[basename($dir)] = $dir;
+        }
+        return $out;
+    }
+
+    public static function getModuleViewPaths(string $basePath): array
+    {
+        $paths = [];
+        foreach (self::getModules($basePath) as $name => $dir) {
+            if (is_dir($dir . '/views')) {
+                $paths[$name] = $dir . '/views';
+            }
+        }
+        return $paths;
+    }
+
+    public static function loadModuleRoutes(string $basePath, object $router): void
+    {
+        foreach (self::getModules($basePath) as $dir) {
+            if (is_file($dir . '/routes.php')) {
+                (function () use ($dir, $router): void {
+                    require $dir . '/routes.php';
+                })();
+            }
+        }
+    }
+
+    /**
      * Etkin eklentilerin routes.php dosyalarını yükler; her dosyada $router kullanılabilir.
      */
     public static function loadPluginRoutes(string $basePath, object $router): void

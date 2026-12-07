@@ -6,7 +6,7 @@
 {% set showFrom = a and a.show_from ? (a.show_from|date('Y-m-d\\TH:i')) : '' %}
 {% set showUntil = a and a.show_until ? (a.show_until|date('Y-m-d\\TH:i')) : '' %}
 {% block content %}
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" integrity="sha384-vmPR5F5DxvnVZxuw9+hxaSj8MDX3rP49GZu/JvPS1qYD2xeg+0TGJUJ/H6e/HTkV" crossorigin="anonymous" rel="stylesheet">
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
@@ -100,17 +100,20 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js" integrity="sha384-fq3mhgSZ+13XGKx7olcZUFWes9hDmAR3b/WnNLKH6fRFsHonf6CGG+Dj1wypCgLq" crossorigin="anonymous"></script>
+{% set snLang = ((locale|default('tr')|lower) starts with 'tr') ? 'tr-TR' : 'en-US' %}
+{% if snLang == 'tr-TR' %}
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js" integrity="sha384-cTttrayhpPBPl8ZGb0gZhHhTTiOFvVkHXRslylLlekxfHIrCcICwq97E/tILWkkw" crossorigin="anonymous"></script>
+{% endif %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var $ = window.jQuery;
     if (!$ || !$.fn.summernote) return;
-    var uploadUrl = {{ core_url('upload/image')|json_encode|raw }};
+    var uploadUrl = {{ core_url('upload/image')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     $('#announcement-body-editor').summernote({
         height: 280,
-        placeholder: {{ lang('admin.announcements.content_ph')|json_encode|raw }},
+        placeholder: {{ lang('admin.announcements.content_ph')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
         toolbar: [
             ['style', ['style']],
             ['font', ['bold', 'italic', 'underline', 'clear']],
@@ -120,18 +123,19 @@ document.addEventListener('DOMContentLoaded', function() {
             ['insert', ['link', 'picture']],
             ['view', ['fullscreen', 'codeview']]
         ],
-        lang: 'tr-TR',
+        lang: '{{ snLang }}',
         callbacks: uploadUrl ? {
             onImageUpload: function(files) {
                 var data = new FormData();
                 data.append('upload', files[0]);
+                data.append('_token', {{ core_csrf_token('upload_image')|json_encode|raw }});
                 fetch(uploadUrl, { method: 'POST', body: data, credentials: 'same-origin' })
                     .then(function(r) { return r.json(); })
                     .then(function(res) {
                         if (res.url) $('#announcement-body-editor').summernote('insertImage', res.url);
-                        else alert(res.error && res.error.message ? res.error.message : {{ lang('admin.announcements.upload_failed')|json_encode|raw }});
+                        else alert(res.error && res.error.message ? res.error.message : {{ lang('admin.announcements.upload_failed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
                     })
-                    .catch(function() { alert({{ lang('admin.announcements.image_failed')|json_encode|raw }}); });
+                    .catch(function() { alert({{ lang('admin.announcements.image_failed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}); });
             }
         } : {}
     });

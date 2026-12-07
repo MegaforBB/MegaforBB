@@ -68,6 +68,7 @@
         badge.classList.toggle('hidden', cat.count <= 0);
       }
       btn.classList.toggle('is-active', cat.key === state.type);
+      btn.setAttribute('aria-pressed', cat.key === state.type ? 'true' : 'false');
     });
   }
 
@@ -79,8 +80,7 @@
 
   function avatarUrl(user) {
     if (user.avatar_url) return escapeHtml(user.avatar_url);
-    var name = encodeURIComponent(user.username || 'U');
-    return 'https://ui-avatars.com/api/?name=' + name + '&background=105289&color=fff&size=80';
+    return typeof window.mfbbAvatarFallback === 'function' ? window.mfbbAvatarFallback(user.username) : '';
   }
 
   function renderSection(key, title, icon, items, total, i18n) {

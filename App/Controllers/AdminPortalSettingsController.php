@@ -24,15 +24,7 @@ class AdminPortalSettingsController extends AdminController
         $articleForums = $articleCategoryIds !== []
             ? Forum::whereIn('category_id', $articleCategoryIds)->orderBy('name')->get()
             : collect();
-        $portalForumIdsJson = $this->getSetting('portal_forum_ids', '[]');
-        $portalForumIds = json_decode($portalForumIdsJson, true);
-        if (!is_array($portalForumIds)) {
-            $portalForumIds = [];
-        }
         $settings = [
-            'portal_forum_ids' => $portalForumIds,
-            'portal_tab_limit' => (int) $this->getSetting('portal_tab_limit', '10'),
-            'portal_tab_max' => (int) $this->getSetting('portal_tab_max', '20'),
             'portal_latest_topics_count' => (int) $this->getSetting('portal_latest_topics_count', '10'),
             'portal_latest_articles_count' => (int) $this->getSetting('portal_latest_articles_count', '5'),
             'portal_latest_comments_count' => (int) $this->getSetting('portal_latest_comments_count', '8'),
@@ -63,17 +55,7 @@ class AdminPortalSettingsController extends AdminController
             $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/portal-settings'));
             return;
         }
-        $forumIds = isset($_POST['portal_forum_ids']) && is_array($_POST['portal_forum_ids'])
-            ? array_map('intval', array_filter($_POST['portal_forum_ids'], static fn ($v) => $v !== '' && $v !== '0'))
-            : [];
-        $this->setSetting('portal_forum_ids', json_encode(array_values(array_unique($forumIds)), JSON_UNESCAPED_UNICODE), self::GROUP_PORTAL);
-
-        $tabLimit = isset($_POST['portal_tab_limit']) ? max(5, min(50, (int) $_POST['portal_tab_limit'])) : 15;
-        $this->setSetting('portal_tab_limit', (string) $tabLimit, self::GROUP_PORTAL);
-
-        $tabMax = isset($_POST['portal_tab_max']) ? max(10, min(50, (int) $_POST['portal_tab_max'])) : 50;
-        $this->setSetting('portal_tab_max', (string) $tabMax, self::GROUP_PORTAL);
-
+        // portal_forum_ids / portal_tab_limit / portal_tab_max tek sahibi: Son Olaylar (AdminSonOlaylarController).
         $topicsCount = isset($_POST['portal_latest_topics_count']) ? max(5, min(30, (int) $_POST['portal_latest_topics_count'])) : 10;
         $this->setSetting('portal_latest_topics_count', (string) $topicsCount, self::GROUP_PORTAL);
 
@@ -103,14 +85,6 @@ class AdminPortalSettingsController extends AdminController
             $this->setSetting($key, json_encode($card, JSON_UNESCAPED_UNICODE), self::GROUP_PORTAL);
         }
 
-        $articleComments = isset($_POST['article_comments_enabled']) && $_POST['article_comments_enabled'] === '1' ? '1' : '0';
-        $this->setSetting('article_comments_enabled', $articleComments, self::GROUP_PORTAL);
-
-        $articleForumId = isset($_POST['article_forum_id']) ? max(0, (int) $_POST['article_forum_id']) : 0;
-        $this->setSetting('article_forum_id', (string) $articleForumId, self::GROUP_PORTAL);
-
-        $viewMode = isset($_POST['articles_view_mode']) && $_POST['articles_view_mode'] === 'grid' ? 'grid' : 'list';
-        $this->setSetting('articles_view_mode', $viewMode, self::GROUP_PORTAL);
 
         $this->app->session()->getFlashBag()->add('portal_ok', lang('admin.portal.saved'));
         $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/portal-settings'));

@@ -1,0 +1,36 @@
+{# Sayfa üstü: breadcrumb + Seçenekler grubu başlığı + grup sekmeleri. Veri yoksa hiçbir şey çizmez. #}
+{% set oTabs = adminOptionsTabs ?? null %}
+{% set oGroup = adminOptionsGroup ?? null %}
+{% set crumbs = adminBreadcrumb ?? [] %}
+{% if oTabs is not empty or oGroup is not empty or crumbs|length > 1 %}
+<div class="acp-pagehead d-print-none">
+    {% if crumbs|length > 1 %}
+    <nav aria-label="{{ core_e(lang('admin.acp.breadcrumb')) }}">
+        <ol class="acp-crumbs">
+            {% for c in crumbs %}
+                {% if loop.last or not c.url|default('') %}
+                <li{% if loop.last %} aria-current="page"{% endif %}>{{ core_e(c.label) }}</li>
+                {% else %}
+                <li><a href="{{ c.url }}">{{ core_e(c.label) }}</a></li>
+                {% endif %}
+            {% endfor %}
+        </ol>
+    </nav>
+    {% endif %}
+    {% if oGroup is not empty %}
+    <div class="acp-ogroup">
+        <h2 class="acp-ogroup-title">{{ core_e(oGroup.label) }}</h2>
+        {% if oGroup.desc|default('') %}<p class="acp-ogroup-desc">{{ core_e(oGroup.desc) }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if oTabs is not empty %}
+    <nav aria-label="{{ core_e(lang('admin.acp.options_tabs_label')) }}">
+        <ul class="acp-otabs" data-acp-keynav>
+            {% for t in oTabs %}
+            <li><a href="{{ t.url }}" class="acp-otab{{ t.active|default(false) ? ' active' : '' }}"{% if t.active|default(false) %} aria-current="page"{% endif %}>{{ core_e(t.label) }}</a></li>
+            {% endfor %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endif %}

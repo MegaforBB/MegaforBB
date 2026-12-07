@@ -51,6 +51,8 @@ class AdminThemeController extends AdminController
             $adminThemes
         );
 
+        // Arşivlenmiş temalar (artık güncellenmiyor): yeni seçilemez; yalnızca hâlâ etkinse listede görünür.
+        $frontendThemes = array_values(array_filter($frontendThemes, static fn ($t) => empty($t['archived']) || $t['slug'] === $activeFrontend));
         return $this->view('themes/index', [
             'pageTitle' => lang('admin.themes.title'),
             'frontendThemes' => $frontendThemes,
@@ -109,6 +111,11 @@ class AdminThemeController extends AdminController
             return '';
         }
         $canonical = basename($themePath);
+        $meta = $this->readThemeJson($themePath . DIRECTORY_SEPARATOR . 'theme.json');
+        if (!empty($meta['archived'])) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/themes')); // arşivlenmiş tema etkinleştirilemez
+            return '';
+        }
         Setting::setValue('active_frontend_theme', $canonical, 'forum');
         $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/themes'));
         return '';
@@ -156,6 +163,7 @@ class AdminThemeController extends AdminController
                 'version' => $meta['version'] ?? '1.0.0',
                 'author' => $meta['author'] ?? '',
                 'description' => $meta['description'] ?? '',
+                'archived' => !empty($meta['archived']),
             ];
         }
         return $list;
@@ -380,7 +388,7 @@ class AdminThemeController extends AdminController
         foreach ($iterator as $fileinfo) {
             if ($fileinfo->isFile()) {
                 $ext = strtolower($fileinfo->getExtension());
-                if (in_array($ext, ['twig', 'css', 'js', 'json', 'yml', 'yaml', 'php'])) {
+                if (in_array($ext, ['twig', 'css', 'js', 'json', 'yml', 'yaml'])) {
                     $relPath = str_replace($dir . DIRECTORY_SEPARATOR, '', $fileinfo->getPathname());
                     $files[] = str_replace('\\', '/', $relPath);
                 }
@@ -443,8 +451,6 @@ class AdminThemeController extends AdminController
         return $this->view('themes/settings', [
             'pageTitle' => lang('admin.themes.settings_title'),
             'settings' => [
-                'seo_site_name' => \App\Models\Setting::getValue('seo_site_name', ''),
-                'seo_description' => \App\Models\Setting::getValue('seo_description', ''),
                 'forum_logo_url' => \App\Models\Setting::getValue('forum_logo_url', ''),
                 'theme_primary_color' => \App\Models\Setting::getValue('theme_primary_color', self::QUICK_THEME_DEFAULTS['theme_primary_color']),
                 'theme_header_bg_color' => \App\Models\Setting::getValue('theme_header_bg_color', self::QUICK_THEME_DEFAULTS['theme_header_bg_color']),
@@ -484,8 +490,6 @@ class AdminThemeController extends AdminController
         }
 
         $fields = [
-            'seo_site_name' => 'system',
-            'seo_description' => 'system',
             'forum_logo_url' => 'system',
             'theme_primary_color' => 'forum',
             'theme_header_bg_color' => 'forum',

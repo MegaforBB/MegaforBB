@@ -145,6 +145,17 @@ class AttachmentController extends BaseController
         exit;
     }
 
+    /** Ek, bağlı olduğu gönderiyle aynı görünürlüğe tabidir; gönderiye bağlanmamış ek yalnız yükleyene/yöneticiye. */
+    private function canDownload(Attachment $att): bool
+    {
+        $user = $this->app->auth()->user();
+        if (!$att->post_id) {
+            return $user && ((int) $att->user_id === (int) $user->id || \App\Services\Moderation\ModPermissionService::isAdmin($user));
+        }
+        $post = \App\Models\Post::withTrashed()->with('topic.forum')->find($att->post_id);
+        return $post && $post->topic && \App\Services\TopicAccess::canView($user, $post->topic, $post);
+    }
+
     /**
      * GET /attachment/{id}/download — Dosyayı indir.
      */
@@ -156,8 +167,8 @@ class AttachmentController extends BaseController
             echo lang('upload.attachment_not_found_plain');
             exit;
         }
-        $att = Attachment::find($attId, ['id', 'original_name', 'stored_name', 'storage_driver', 'mime_type', 'file_size']);
-        if (!$att) {
+        $att = Attachment::find($attId, ['id', 'post_id', 'user_id', 'original_name', 'stored_name', 'storage_driver', 'mime_type', 'file_size']);
+        if (!$att || !$this->canDownload($att)) {
             http_response_code(404);
             echo lang('upload.attachment_not_found_plain');
             exit;

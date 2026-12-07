@@ -36,14 +36,14 @@
                 <table class="table table-vcenter card-table table-striped">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>{{ core_e(lang('invitation.code')) }}</th>
-                            <th>{{ core_e(lang('invitation.inviter')) }}</th>
-                            <th>{{ core_e(lang('invitation.email')) }}</th>
-                            <th>{{ core_e(lang('invitation.used_by')) }}</th>
-                            <th>{{ core_e(lang('invitation.expires_at')) }}</th>
-                            <th>{{ core_e(lang('invitation.used_at')) }}</th>
-                            <th class="w-1">{{ core_e(admin__('common.actions')) }}</th>
+                            <th scope="col">ID</th>
+                            <th scope="col">{{ core_e(lang('invitation.code')) }}</th>
+                            <th scope="col">{{ core_e(lang('invitation.inviter')) }}</th>
+                            <th scope="col">{{ core_e(lang('invitation.email')) }}</th>
+                            <th scope="col">{{ core_e(lang('invitation.used_by')) }}</th>
+                            <th scope="col">{{ core_e(lang('invitation.expires_at')) }}</th>
+                            <th scope="col">{{ core_e(lang('invitation.used_at')) }}</th>
+                            <th scope="col" class="w-1">{{ core_e(admin__('common.actions')) }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -61,7 +61,7 @@
                             <td>{{ inv.used_at ? inv.used_at|date('d.m.Y H:i') : '—' }}</td>
                             <td>
                                 {% if not inv.used_at %}
-                                <form action="{{ core_url(adminPath ~ '/invitations/revoke/' ~ inv.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ core_e(admin__('common.confirm_delete')) }}');">
+                                <form action="{{ core_url(adminPath ~ '/invitations/revoke/' ~ inv.id) }}" method="post" class="d-inline" data-confirm="{{ admin__('common.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                                     {{ core_csrf_field('admin_invitation')|raw }}
                                     <button type="submit" class="btn btn-sm btn-outline-danger">{{ core_e(admin__('common.delete')) }}</button>
                                 </form>

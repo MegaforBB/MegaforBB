@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+{% include '@Contrib/_css.html.twig' %}
+<div class="cb">
+  <h1>{{ core__('contrib.mine') }}</h1>
+  {% if flashOk %}<div class="cb-alert o" role="status">{{ flashOk }}</div>{% endif %}
+  <div class="cb-card">
+  {% if items is empty %}<p class="muted">{{ core__('contrib.none') }}</p>{% else %}
+  <table><thead><tr><th>{{ core__('contrib.f_title') }}</th><th>{{ core__('contrib.status') }}</th><th></th></tr></thead><tbody>
+  {% for s in items %}<tr><td>{{ s.title }}</td><td><span class="cb-b {{ s.status }}">{{ core__('contrib.st_' ~ s.status) }}</span>{% if s.review_note %}<div class="muted">{{ s.review_note }}</div>{% endif %}</td><td class="muted">{{ s.created_at|date('Y-m-d') }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  </div>
+</div>
+{% endblock %}

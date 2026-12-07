@@ -1,18 +1,18 @@
 <?php
 
+
 declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\DocPage;
+use Modules\Docs\Models\DocPage;
 use App\Models\Forum;
 use App\Models\Post;
 use App\Models\Topic;
 use App\Models\User;
-use App\Modules\Idelist\Models\Idea;
 
 /**
- * Unified site search: forums, topics, articles, posts, users, docs, ideas.
+ * Unified site search: forums, topics, articles, posts, users, docs + eklentilerin 'search.sources' filtresiyle eklediği kaynaklar.
  */
 class SearchService
 {
@@ -20,17 +20,20 @@ class SearchService
 
     public const LIVE_PREVIEW_LIMIT = 5;
 
-    private const VALID_TYPES = ['all', 'forums', 'topics', 'articles', 'posts', 'users', 'docs', 'ideas'];
+    private const VALID_TYPES = ['all', 'forums', 'topics', 'articles', 'posts', 'users', 'docs'];
 
     /** @var array<string, bool> */
     private array $features;
 
-    public function __construct(array $features = [])
+    /** @var array<string, array{label?: string, icon?: string, search: callable}> eklenti arama kaynakları: search(string $query, int $limit, int $offset): array{items, total} */
+    private array $extraSources;
+
+    public function __construct(array $features = [], array $extraSources = [])
     {
         $this->features = array_merge([
             'documentation_enabled' => false,
-            'idelist_enabled' => false,
         ], $features);
+        $this->extraSources = $extraSources;
     }
 
     /**
@@ -52,7 +55,7 @@ class SearchService
         $page = max(1, (int)($params['page'] ?? 1));
         $live = (bool)($params['live'] ?? false);
 
-        if (!in_array($type, self::VALID_TYPES, true)) {
+        if (!in_array($type, self::VALID_TYPES, true) && !isset($this->extraSources[$type])) {
             $type = 'all';
         }
 
@@ -67,8 +70,10 @@ class SearchService
             'posts' => [],
             'users' => [],
             'docs' => [],
-            'ideas' => [],
         ];
+        foreach (array_keys($this->extraSources) as $k) {
+            $results[$k] = [];
+        }
         $totals = array_fill_keys(array_keys($results), 0);
 
         if ($performSearch) {
@@ -106,10 +111,13 @@ class SearchService
                 $results['docs'] = $data['items'];
                 $totals['docs'] = $data['total'];
             }
-            if (in_array('ideas', $typesToSearch, true) && $this->features['idelist_enabled']) {
-                $data = $this->searchIdeas($query, $limit, $type === 'all' && $live ? 0 : $offset);
-                $results['ideas'] = $data['items'];
-                $totals['ideas'] = $data['total'];
+            foreach ($this->extraSources as $key => $src) {
+                if (!in_array($key, $typesToSearch, true) || !is_callable($src['search'] ?? null)) {
+                    continue;
+                }
+                $data = ($src['search'])($query, $limit, $type === 'all' && $live ? 0 : $offset);
+                $results[$key] = $data['items'];
+                $totals[$key] = $data['total'];
             }
         }
 
@@ -140,10 +148,7 @@ class SearchService
             if ($this->features['documentation_enabled']) {
                 $types[] = 'docs';
             }
-            if ($this->features['idelist_enabled']) {
-                $types[] = 'ideas';
-            }
-            return $types;
+            return array_merge($types, array_keys($this->extraSources));
         }
         return [$type];
     }
@@ -461,42 +466,6 @@ class SearchService
                     'section_title' => $section->title ?? '',
                     'snippet' => $snippet,
                     'url' => core_url('documentation/' . $path),
-                ];
-            })
-            ->all();
-
-        return ['items' => $items, 'total' => $total];
-    }
-
-    /** @return array{items: list<array<string, mixed>>, total: int} */
-    private function searchIdeas(string $query, int $limit, int $offset): array
-    {
-        $baseQuery = Idea::with(['user', 'category'])
-            ->whereNull('deleted_at')
-            ->where(function ($q) use ($query) {
-                $q->where('title', 'like', "%$query%")
-                    ->orWhere('description', 'like', "%$query%");
-            });
-
-        $total = (clone $baseQuery)->count();
-        $items = (clone $baseQuery)
-            ->orderByDesc('vote_count')
-            ->offset($offset)
-            ->limit($limit)
-            ->get()
-            ->map(function (Idea $idea) {
-                return [
-                    'id' => (int)$idea->id,
-                    'title' => $idea->title,
-                    'slug' => $idea->slug,
-                    'username' => $idea->user->username ?? '',
-                    'category_name' => $idea->category->name ?? '',
-                    'status' => $idea->status ?? '',
-                    'vote_count' => (int)($idea->vote_count ?? 0),
-                    'views_count' => (int)($idea->views_count ?? 0),
-                    'snippet' => mb_substr(strip_tags((string)$idea->description), 0, 200),
-                    'created_at' => $idea->created_at?->format('Y-m-d') ?? '',
-                    'url' => core_url('idelist/' . rawurlencode((string)$idea->slug)),
                 ];
             })
             ->all();

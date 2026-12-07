@@ -2,8 +2,16 @@
 
 {% block content %}
 {% set error = error ?? '' %}
+{% set old = old ?? {} %}
+{% set error_fields = error_fields ?? [] %}
 {% set customDefinitions = customDefinitions ?? [] %}
 {% set captcha_show = captcha_show ?? false %}
+{% set auth_query = auth_query ?? '' %}
+{% set notice_text = notice_text ?? '' %}
+{% set inputCls = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-500 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow' %}
+{% set showFirst = (registration_show_first_name|default('1')) %}
+{% set showLast = (registration_show_last_name|default('1')) %}
+{% set curLocale = old.locale ?? (locale ?? 'tr') %}
 
 <div class="min-h-[60vh] flex items-center justify-center px-4 py-10">
   <div class="w-full max-w-3xl bg-white rounded-2xl shadow-xl shadow-gray-200/50 overflow-hidden grid grid-cols-1 md:grid-cols-2 border border-gray-100">
@@ -12,83 +20,92 @@
         <div class="text-lg font-semibold">{{ core__('common.site_name') }}</div>
         <div class="text-sm text-gray-200/90 mt-2 leading-relaxed">{{ core__('auth.register_subtitle') }}</div>
         <ul class="mt-6 space-y-3 text-sm text-gray-200/90">
-          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_topics') }}</li>
-          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_follow') }}</li>
-          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_messages') }}</li>
+          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10" aria-hidden="true"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_topics') }}</li>
+          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10" aria-hidden="true"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_follow') }}</li>
+          <li class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10" aria-hidden="true"><i class="fa-solid fa-circle-check text-blue-300 text-xs"></i></span>{{ core__('auth.register_benefit_messages') }}</li>
         </ul>
       </div>
       <div class="text-xs text-gray-300/80 mt-6">© {{ "now"|date("Y") }} {{ core__('common.site_name') }}</div>
     </div>
     <div class="p-8 md:p-10 space-y-5">
-      <div class="text-xl font-semibold text-[#1a252f] tracking-tight">{{ core__('auth.register_title') }}</div>
+      <h1 class="text-xl font-semibold text-[#1a252f] tracking-tight">{{ core__('auth.register_title') }}</h1>
+      {% if notice_text %}
+      <div role="status" class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm">{{ core_e(notice_text) }}</div>
+      {% endif %}
       {% if error %}
-      <div class="p-4 rounded-xl bg-red-50/80 border border-red-100 text-red-700 text-sm">{{ core_e(error) }}</div>
+      <div id="register-error" role="alert" class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{{ core_e(error) }}</div>
       {% endif %}
       <form method="post" action="{{ core_url('register') }}" class="space-y-5">
         {{ core_csrf_field('register')|raw }}
+        {% if return_url|default('') != '' %}<input type="hidden" name="return" value="{{ return_url }}">{% endif %}
+        {% if notice|default('') != '' %}<input type="hidden" name="notice" value="{{ notice }}">{% endif %}
+        <p class="text-xs text-gray-600">{{ core__('auth.required_note') }}</p>
         {% if requireInvite|default(false) %}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.invite_code_label') }} *</label>
-          <input name="invite_code" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="{{ core__('auth.invite_code_placeholder') }}" required>
+          <label for="reg-invite" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.invite_code_label') }} <span aria-hidden="true">*</span></label>
+          <input id="reg-invite" name="invite_code" type="text" value="{{ old.invite_code ?? '' }}" class="{{ inputCls }}" placeholder="{{ core__('auth.invite_code_placeholder') }}" autocomplete="off" required{% if 'invite_code' in error_fields %} aria-invalid="true" aria-describedby="register-error"{% endif %}>
         </div>
         {% endif %}
-        {% if (registration_show_first_name|default('1')) != '0' %}
+        {% if showFirst != '0' %}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('profile.edit_first_name') }}{% if (registration_show_first_name|default('1')) == '2' %} *{% endif %}</label>
-          <input name="first_name" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="{{ core__('profile.edit_first_name') }}" maxlength="64" {% if (registration_show_first_name|default('1')) == '2' %}required{% endif %}>
+          <label for="reg-first-name" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('profile.edit_first_name') }}{% if showFirst == '2' %} <span aria-hidden="true">*</span>{% endif %}</label>
+          <input id="reg-first-name" name="first_name" type="text" value="{{ old.first_name ?? '' }}" class="{{ inputCls }}" autocomplete="given-name" maxlength="64"{% if showFirst == '2' %} required{% endif %}{% if 'first_name' in error_fields %} aria-invalid="true" aria-describedby="register-error"{% endif %}>
         </div>
         {% endif %}
-        {% if (registration_show_last_name|default('1')) != '0' %}
+        {% if showLast != '0' %}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('profile.edit_last_name') }}{% if (registration_show_last_name|default('1')) == '2' %} *{% endif %}</label>
-          <input name="last_name" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="{{ core__('profile.edit_last_name') }}" maxlength="64" {% if (registration_show_last_name|default('1')) == '2' %}required{% endif %}>
+          <label for="reg-last-name" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('profile.edit_last_name') }}{% if showLast == '2' %} <span aria-hidden="true">*</span>{% endif %}</label>
+          <input id="reg-last-name" name="last_name" type="text" value="{{ old.last_name ?? '' }}" class="{{ inputCls }}" autocomplete="family-name" maxlength="64"{% if showLast == '2' %} required{% endif %}{% if 'last_name' in error_fields %} aria-invalid="true" aria-describedby="register-error"{% endif %}>
         </div>
         {% endif %}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.username') }}</label>
-          <input name="username" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="{{ core__('auth.placeholder_username') }}" pattern="[a-zA-Z0-9_]+" maxlength="50" title="{{ core__('auth.username_format_invalid') }}">
-          <p class="mt-1 text-xs text-gray-500">{{ core__('auth.username_hint') }}</p>
+          <label for="reg-username" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.username') }} <span aria-hidden="true">*</span></label>
+          <input id="reg-username" name="username" type="text" value="{{ old.username ?? '' }}" class="{{ inputCls }}" placeholder="{{ core__('auth.placeholder_username') }}" pattern="[a-zA-Z0-9_]+" minlength="3" maxlength="50" title="{{ core__('auth.username_format_invalid') }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required aria-describedby="reg-username-hint{% if 'username' in error_fields %} register-error{% endif %}"{% if 'username' in error_fields %} aria-invalid="true"{% endif %}>
+          <p id="reg-username-hint" class="mfbb-field-hint">{{ core__('auth.username_hint') }}</p>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.email') }}</label>
-          <input name="email" type="email" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="{{ core__('auth.placeholder_email') }}">
+          <label for="reg-email" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.email') }} <span aria-hidden="true">*</span></label>
+          <input id="reg-email" name="email" type="email" value="{{ old.email ?? '' }}" class="{{ inputCls }}" placeholder="{{ core__('auth.placeholder_email') }}" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required{% if 'email' in error_fields %} aria-invalid="true" aria-describedby="register-error"{% endif %}>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.password') }}</label>
-          <input name="password" type="password" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="••••••••">
-        </div>
-        {% if captcha_show %}{% include 'partials/captcha.html.twig' %}{% endif %}
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.password_again') }}</label>
-          <input name="password_confirm" type="password" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" placeholder="••••••••">
+          <label for="reg-password" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.password') }} <span aria-hidden="true">*</span></label>
+          <input id="reg-password" name="password" type="password" class="{{ inputCls }}" autocomplete="new-password" minlength="8" required aria-describedby="reg-password-hint{% if 'password' in error_fields %} register-error{% endif %}"{% if 'password' in error_fields %} aria-invalid="true"{% endif %}>
+          <p id="reg-password-hint" class="mfbb-field-hint">{{ core__('auth.password_hint') }}</p>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.preferred_language') }}</label>
-          <select name="locale" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-gray-800 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow bg-white">
-            <option value="tr">{{ core__('common.lang_tr') }}</option>
-            <option value="en">{{ core__('common.lang_en') }}</option>
+          <label for="reg-password-confirm" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.password_again') }} <span aria-hidden="true">*</span></label>
+          <input id="reg-password-confirm" name="password_confirm" type="password" class="{{ inputCls }}" autocomplete="new-password" minlength="8" required{% if 'password_confirm' in error_fields %} aria-invalid="true" aria-describedby="register-error"{% endif %}>
+        </div>
+        <div>
+          <label for="reg-locale" class="block text-sm font-medium text-gray-700 mb-2">{{ core__('auth.preferred_language') }}</label>
+          <select id="reg-locale" name="locale" class="{{ inputCls }} bg-white">
+            <option value="tr"{% if curLocale == 'tr' %} selected{% endif %}>{{ core__('common.lang_tr') }}</option>
+            <option value="en"{% if curLocale == 'en' %} selected{% endif %}>{{ core__('common.lang_en') }}</option>
           </select>
         </div>
         {% for def in customDefinitions %}
+        {% set cKey = 'custom_' ~ def.field_key %}
+        {% set cVal = old[cKey] ?? '' %}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ core_e(def.name) }}{% if def.is_required %} *{% endif %}</label>
+          <label for="reg-custom-{{ core_e(def.field_key) }}" class="block text-sm font-medium text-gray-700 mb-2">{{ core_e(def.name) }}{% if def.is_required %} <span aria-hidden="true">*</span>{% endif %}</label>
           {% if (def.field_type ?? 'text') == 'textarea' %}
-          <textarea name="custom_{{ core_e(def.field_key) }}" class="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" rows="2" {% if def.is_required %}required{% endif %}></textarea>
+          <textarea id="reg-custom-{{ core_e(def.field_key) }}" name="custom_{{ core_e(def.field_key) }}" class="{{ inputCls }}" rows="2" {% if def.is_required %}required{% endif %}>{{ cVal }}</textarea>
           {% elseif (def.field_type ?? '') == 'select' %}
           {% set opts = (def.field_options ?? '[]')|json_decode_array %}
-          <select name="custom_{{ core_e(def.field_key) }}" class="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow bg-white" {% if def.is_required %}required{% endif %}>
+          <select id="reg-custom-{{ core_e(def.field_key) }}" name="custom_{{ core_e(def.field_key) }}" class="{{ inputCls }} bg-white" {% if def.is_required %}required{% endif %}>
             <option value="">{{ core__('common.select_option') }}</option>
-            {% for opt in opts %}<option value="{{ core_e(opt) }}">{{ core_e(opt) }}</option>{% endfor %}
+            {% for opt in opts %}<option value="{{ core_e(opt) }}"{% if cVal == opt %} selected{% endif %}>{{ core_e(opt) }}</option>{% endfor %}
           </select>
           {% else %}
-          <input name="custom_{{ core_e(def.field_key) }}" type="{{ (def.field_type ?? '') == 'number' ? 'number' : ((def.field_type ?? '') == 'date' ? 'date' : 'text') }}" class="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]/40 transition-shadow" {% if def.is_required %}required{% endif %}>
+          <input id="reg-custom-{{ core_e(def.field_key) }}" name="custom_{{ core_e(def.field_key) }}" type="{{ (def.field_type ?? '') == 'number' ? 'number' : ((def.field_type ?? '') == 'date' ? 'date' : 'text') }}" value="{{ cVal }}" class="{{ inputCls }}" {% if def.is_required %}required{% endif %}>
           {% endif %}
         </div>
         {% endfor %}
-        <button type="submit" class="w-full text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl px-4 py-3.5 font-medium transition-colors shadow-sm">{{ core__('auth.register_title') }}</button>
+        {% if captcha_show %}{% include 'partials/captcha.html.twig' %}{% endif %}
+        <button type="submit" class="w-full text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl px-4 py-3.5 font-medium transition-colors shadow-sm min-h-[44px]">{{ core__('auth.register_title') }}</button>
       </form>
-      <p class="text-sm text-gray-500 text-center pt-1">{{ core__('auth.has_account') }} <a href="{{ core_url('login') }}" class="text-[#1a252f] font-medium hover:underline">{{ core__('common.login') }}</a></p>
-      <p class="text-center"><a href="{{ core_url('') }}" class="text-sm text-gray-500 hover:text-[#1a252f] hover:underline">{{ core__('common.home') }}</a></p>
+      <p class="text-sm text-gray-600 text-center pt-1">{{ core__('auth.has_account') }} <a href="{{ core_url('login') }}{{ auth_query }}" class="text-[#1a252f] font-medium hover:underline">{{ core__('common.login') }}</a></p>
+      <p class="text-center"><a href="{{ core_url('') }}" class="text-sm text-gray-600 hover:text-[#1a252f] hover:underline">{{ core__('common.home') }}</a></p>
     </div>
   </div>
 </div>

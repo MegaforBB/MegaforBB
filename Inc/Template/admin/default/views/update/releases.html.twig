@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+<div class="page-header d-print-none"><div class="container-xl">
+    <h2 class="page-title">{{ lang('admin.update.changelog') }}</h2>
+    <a class="text-muted" href="{{ core_url(adminPath ~ '/update') }}">← {{ lang('admin.update.title') }}</a>
+</div></div>
+<div class="page-body"><div class="container-xl"><div class="card"><div class="list-group list-group-flush">
+    {% for ver, rel in releases %}
+    <a class="list-group-item list-group-item-action" href="{{ core_url(adminPath ~ '/update/releases/' ~ ver) }}">
+        <div class="d-flex justify-content-between"><strong>v{{ ver|e }} — {{ rel.title|default('')|e }}</strong><span class="text-muted small">{{ rel.date|default('')|e }}</span></div>
+        {% if rel.summary|default([]) %}<div class="text-muted small mt-1">{{ rel.summary|join(' · ')|e }}</div>{% endif %}
+    </a>
+    {% endfor %}
+</div></div></div></div>
+{% endblock %}

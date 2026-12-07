@@ -49,7 +49,7 @@
                                     <div class="card-footer d-flex gap-2">
                                         {% if (t.slug ?? '') == activeFrontendTheme %}
                                         <span class="btn btn-success fw-bold flex-fill"><i class="ti ti-check me-2"></i>{{ lang('admin.themes.active_theme') }}</span>
-                                        <a href="{{ core_url(adminPath ~ '/themes/settings') }}" class="btn btn-outline-primary" title="{{ lang('admin.themes.settings_title') }}"><i class="ti ti-settings"></i></a>
+                                        <a href="{{ core_url(adminPath ~ '/themes/settings') }}" class="btn btn-outline-primary" title="{{ lang('admin.themes.settings_title') }}" aria-label="{{ lang('admin.themes.settings_title') }}"><i aria-hidden="true" class="ti ti-settings"></i></a>
                                         {% else %}
                                         <a href="{{ core_url(adminPath ~ '/themes/activate-frontend/' ~ t.slug|e('url')) }}" class="btn btn-primary flex-fill">{{ lang('admin.themes.activate') }}</a>
                                         {% endif %}
@@ -79,11 +79,11 @@
                             <table class="table table-vcenter table-hover">
                                 <thead>
                                     <tr>
-                                        <th>{{ lang('admin.themes.theme_label') }}</th>
-                                        <th>{{ lang('admin.themes.version') }}</th>
-                                        <th>{{ lang('admin.themes.author_label')|trim(':') }}</th>
-                                        <th>{{ lang('admin.common.description') }}</th>
-                                        <th class="w-1"></th>
+                                        <th scope="col">{{ lang('admin.themes.theme_label') }}</th>
+                                        <th scope="col">{{ lang('admin.themes.version') }}</th>
+                                        <th scope="col">{{ lang('admin.themes.author_label')|trim(':') }}</th>
+                                        <th scope="col">{{ lang('admin.common.description') }}</th>
+                                        <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>

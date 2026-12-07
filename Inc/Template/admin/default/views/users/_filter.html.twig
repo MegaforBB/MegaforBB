@@ -1,0 +1,32 @@
+<form method="get" action="{{ core_url(adminPath ~ '/users') }}" class="card mb-3">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md">
+                <input type="search" name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="{{ admin__('users.search_ph')|e('html_attr') }}" maxlength="100">
+            </div>
+            <div class="col-6 col-md-auto">
+                <select name="role" class="form-select form-select-sm" aria-label="{{ core_e(admin__('users.role')) }}">
+                    <option value="0">{{ core_e(admin__('users.all_roles')) }}</option>
+                    {% for r in roles %}<option value="{{ r.id }}"{{ f.role == r.id ? ' selected' : '' }}>{{ core_e(r.name) }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-auto">
+                <select name="status" class="form-select form-select-sm" aria-label="{{ core_e(admin__('users.status')) }}">
+                    <option value="">{{ core_e(admin__('users.all_status')) }}</option>
+                    <option value="active"{{ f.status == 'active' ? ' selected' : '' }}>{{ core_e(admin__('users.only_active')) }}</option>
+                    <option value="banned"{{ f.status == 'banned' ? ' selected' : '' }}>{{ core_e(admin__('users.only_banned')) }}</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-auto">
+                <select name="per" class="form-select form-select-sm" aria-label="{{ core_e(admin__('users.per_page')) }}">
+                    {% for n in [25, 50, 100, 200] %}<option value="{{ n }}"{{ f.per == n ? ' selected' : '' }}>{{ n }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary">{{ core_e(admin__('users.filter')) }}</button>
+                <a href="{{ core_url(adminPath ~ '/users') }}" class="btn btn-sm btn-outline-secondary">{{ core_e(admin__('users.reset')) }}</a>
+            </div>
+        </div>
+        <div class="text-muted small mt-2">{{ admin__('users.total_found')|replace({':n': total}) }}</div>
+    </div>
+</form>

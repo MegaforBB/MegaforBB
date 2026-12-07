@@ -33,7 +33,7 @@
                 <div class="accordion-item">
                     <h2 class="accordion-header" id="heading-{{ i }}">
                         <button class="accordion-button{{ i == 1 ? '' : ' collapsed' }}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ i }}" aria-expanded="{{ i == 1 ? 'true' : 'false' }}">
-                            {{ groupName|capitalize }} {{ core_e(admin__('group_permissions.permissions_of')) }}
+                            {{ core_e((groupLabels ?? {})[groupName] ?? (groupName|capitalize)) }} {{ core_e(admin__('group_permissions.permissions_of')) }}
                         </button>
                     </h2>
                     <div id="collapse-{{ i }}" class="accordion-collapse collapse{{ i == 1 ? ' show' : '' }}" data-bs-parent="#accordion-permissions">
@@ -41,9 +41,9 @@
                             <table class="table table-vcenter table-striped mb-0">
                                 <thead>
                                     <tr>
-                                        <th>{{ core_e(admin__('permissions.key')) }}</th>
-                                        <th>{{ core_e(admin__('permissions.description')) }}</th>
-                                        <th class="w-25 text-center">{{ core_e(admin__('permissions.status')) }}</th>
+                                        <th scope="col">{{ core_e(admin__('permissions.key')) }}</th>
+                                        <th scope="col">{{ core_e(admin__('permissions.description')) }}</th>
+                                        <th scope="col" class="w-25 text-center">{{ core_e(admin__('permissions.status')) }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>

@@ -1,26 +1,56 @@
+{#
+  Personel/mod çubuğu. Bağlantılar izinlere göre çizilir (layout() verisi):
+    canAccessModCp -> Moderatör paneli (mod.access_cp)
+    modNav.reports / modNav.approvals -> ilgili Mod CP sayfaları
+    canAccessPanel -> Admin panel (admin.access_panel)
+  Hiçbir bağlantı görünmüyorsa çubuk tamamen çizilmez.
+#}
 {% set adminPath = env('ADMIN_PATH', 'admin') %}
+{% set canCp = canAccessModCp ?? false %}
+{% set canAdmin = canAccessPanel ?? false %}
+{% set nav = modNav ?? {} %}
 {% set pendingReports = staffPendingReports ?? 0 %}
 {% set pendingApprovals = staffPendingApprovals ?? 0 %}
-<div class="w-full bg-amber-600 text-white text-xs sm:text-sm py-1.5 border-b border-amber-700 overflow-x-auto">
+{% set pendingTotal = pendingReports + pendingApprovals + (staffPendingContent ?? 0) %}
+{% set showReports = canCp and (nav.reports ?? false) %}
+{% set showApprovals = canCp and (nav.approvals ?? false) %}
+{% set showAdmin = canAdmin %}
+{% if canCp or showAdmin or showReports or showApprovals %}
+<nav aria-label="{{ core__('mod.tools_title')|e('html_attr') }}" class="w-full text-white text-xs sm:text-sm py-1.5 border-b border-amber-900 overflow-x-auto" style="background:#92400e">
   <div class="flex items-center justify-between max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-8 min-w-max sm:min-w-0">
     <span class="font-medium hidden sm:inline">{{ core__('mod.tools_title') }}</span>
-    <span class="font-medium sm:hidden"><i class="fa-solid fa-shield-halved"></i></span>
+    <span class="font-medium sm:hidden"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span class="sr-only">{{ core__('mod.tools_title') }}</span></span>
     <div class="flex items-center gap-2 sm:gap-4">
-      <a href="{{ core_url(adminPath) }}" class="hover:bg-amber-500/50 rounded px-2 py-1 inline-flex items-center gap-1">
-        <i class="fa-solid fa-cog"></i> <span class="hidden sm:inline">{{ core__('mod.admin_panel') }}</span>
+      {% if canCp %}
+      <a href="{{ core_url('moderation') }}" class="mfbb-act hover:bg-amber-700/60 rounded px-2 py-1 inline-flex items-center gap-1 font-medium relative" aria-label="{{ core__('mod.cp_link')|e('html_attr') }}{% if pendingTotal > 0 %} ({{ pendingTotal }}){% endif %}">
+        <i class="fa-solid fa-gauge-high" aria-hidden="true"></i> <span class="hidden sm:inline">{{ core__('mod.cp_link') }}</span>
+        {% if pendingTotal > 0 %}
+        <span class="mfbb-badge mfbb-badge--corner" aria-hidden="true">{{ pendingTotal > 99 ? '99+' : pendingTotal }}</span>
+        {% endif %}
       </a>
-      <a href="{{ core_url('moderation/approvals') }}" class="hover:bg-amber-500/50 rounded px-2 py-1 inline-flex items-center gap-1 relative">
-        <i class="fa-solid fa-user-check"></i> <span class="hidden sm:inline">{{ core__('mod.approvals_link') }}</span>
+      {% endif %}
+      {% if showApprovals %}
+      <a href="{{ core_url('moderation/approvals') }}" class="mfbb-act hover:bg-amber-700/60 rounded px-2 py-1 inline-flex items-center gap-1 relative" aria-label="{{ core__('mod.approvals_link')|e('html_attr') }}{% if pendingApprovals > 0 %} ({{ pendingApprovals }}){% endif %}">
+        <i class="fa-solid fa-user-check" aria-hidden="true"></i> <span class="hidden sm:inline">{{ core__('mod.approvals_link') }}</span>
         {% if pendingApprovals > 0 %}
-        <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">{{ pendingApprovals }}</span>
+        <span class="mfbb-badge mfbb-badge--corner" aria-hidden="true">{{ pendingApprovals }}</span>
         {% endif %}
       </a>
-      <a href="{{ core_url('moderation/reports') }}" class="hover:bg-amber-500/50 rounded px-2 py-1 inline-flex items-center gap-1 relative">
-        <i class="fa-solid fa-flag"></i> <span class="hidden sm:inline">{{ core__('mod.reports_link') }}</span>
+      {% endif %}
+      {% if showReports %}
+      <a href="{{ core_url('moderation/reports') }}" class="mfbb-act hover:bg-amber-700/60 rounded px-2 py-1 inline-flex items-center gap-1 relative" aria-label="{{ core__('mod.reports_link')|e('html_attr') }}{% if pendingReports > 0 %} ({{ pendingReports }}){% endif %}">
+        <i class="fa-solid fa-flag" aria-hidden="true"></i> <span class="hidden sm:inline">{{ core__('mod.reports_link') }}</span>
         {% if pendingReports > 0 %}
-        <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">{{ pendingReports }}</span>
+        <span class="mfbb-badge mfbb-badge--corner" aria-hidden="true">{{ pendingReports }}</span>
         {% endif %}
       </a>
+      {% endif %}
+      {% if showAdmin %}
+      <a href="{{ core_url(adminPath) }}" class="mfbb-act hover:bg-amber-700/60 rounded px-2 py-1 inline-flex items-center gap-1" aria-label="{{ core__('mod.admin_panel')|e('html_attr') }}">
+        <i class="fa-solid fa-cog" aria-hidden="true"></i> <span class="hidden sm:inline">{{ core__('mod.admin_panel') }}</span>
+      </a>
+      {% endif %}
     </div>
   </div>
-</div>
+</nav>
+{% endif %}

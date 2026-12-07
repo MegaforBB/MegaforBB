@@ -19,7 +19,7 @@
       {% if canDelete %}
       <form action="{{ core_url('attachment/' ~ att.id ~ '/delete') }}" method="post" class="inline attachment-delete-form" data-attachment-id="{{ att.id }}">
         {{ core_csrf_field('attachment_delete')|raw }}
-        <button type="submit" class="p-1 text-slate-400 hover:text-red-600 rounded" title="Sil"><i class="fa-solid fa-trash-can text-xs"></i></button>
+        <button type="submit" class="p-1 text-slate-400 hover:text-red-600 rounded" title="{{ lang('member.profile_comment_delete_btn')|e('html_attr') }}"><i class="fa-solid fa-trash-can text-xs"></i></button>
       </form>
       {% endif %}
     </div>

@@ -9,7 +9,7 @@
   <p class="p-4 text-gray-500">{{ core__('topic_create.forum_not_found') }}</p>
 {% else %}
 <div class="mt-4 text-sm text-gray-600">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
+  <nav aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
     <ol class="flex items-center gap-2">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
       <li>›</li>

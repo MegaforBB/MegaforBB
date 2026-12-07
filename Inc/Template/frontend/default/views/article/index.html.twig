@@ -134,7 +134,7 @@
             {% set coverUrl = asset_url(coverImg) %}
           {% endif %}
         {% endif %}
-        {% set avatarUrl = (a.author_avatar_path|default('')) != '' ? asset_url(a.author_avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(a.username|default(''))|url_encode) ~ '&size=48') %}
+        {% set avatarUrl = (a.author_avatar_path|default('')) != '' ? asset_url(a.author_avatar_path) : (avatar_fallback_url(a.username|default(''))) %}
         {% if viewMode == 'grid' %}
         <a href="{{ articleUrl }}" class="block border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow bg-white flex flex-col h-full">
           <div class="aspect-video bg-gray-100 flex items-center justify-center overflow-hidden shrink-0 relative">

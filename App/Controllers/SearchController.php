@@ -92,8 +92,7 @@ class SearchController extends BaseController
 
         $service = new SearchService([
             'documentation_enabled' => $this->getSetting('documentation_enabled', '0') === '1',
-            'idelist_enabled' => $this->isIdelistEnabled(),
-        ]);
+        ], $this->extraSearchSources());
 
         return $service->search([
             'q' => trim((string)($_GET['q'] ?? '')),
@@ -108,17 +107,10 @@ class SearchController extends BaseController
         ]);
     }
 
-    private function isIdelistEnabled(): bool
+    /** Eklentilerin 'search.sources' filtresiyle eklediği arama kaynakları. */
+    private function extraSearchSources(): array
     {
-        $cached = $this->app->cache()->get('idelist.enabled');
-        if ($cached !== null) {
-            return (bool)$cached;
-        }
-        try {
-            return \App\Modules\Idelist\Models\IdelistSetting::getValue('module_enabled', '1') === '1';
-        } catch (\Throwable $e) {
-            return true;
-        }
+        return (array) $this->app->hooks()->applyFilters('search.sources', []);
     }
 
     /**
@@ -139,8 +131,8 @@ class SearchController extends BaseController
         if ($this->getSetting('documentation_enabled', '0') === '1') {
             $categories[] = ['key' => 'docs', 'icon' => 'fa-book', 'label' => lang('search.type_docs')];
         }
-        if ($this->isIdelistEnabled()) {
-            $categories[] = ['key' => 'ideas', 'icon' => 'fa-lightbulb', 'label' => lang('search.type_ideas')];
+        foreach ($this->extraSearchSources() as $key => $src) {
+            $categories[] = ['key' => (string) $key, 'icon' => (string) ($src['icon'] ?? 'fa-puzzle-piece'), 'label' => (string) ($src['label'] ?? $key)];
         }
 
         foreach ($categories as &$cat) {

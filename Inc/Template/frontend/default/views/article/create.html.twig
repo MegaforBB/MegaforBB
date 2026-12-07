@@ -11,7 +11,7 @@
   <p class="px-4 pb-4"><a href="{{ core_url('articles') }}" class="text-[#206bc4] hover:underline">{{ core__('article.articles') }}</a></p>
 {% else %}
 <div class="max-w-4xl mx-auto">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2 mb-4">
+  <nav aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2 mb-4">
     <ol class="flex items-center gap-2 flex-wrap">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
       <li>›</li>
@@ -70,7 +70,7 @@
 </div>
 <script>
 (function(){
-  var map = {{ prefixes_by_forum_json|raw }};
+  var map = {{ prefixes_by_forum_json|replace({'<':'\\u003C','>':'\\u003E','&':'\\u0026'})|raw }};
   var forumSel = document.getElementById('forum_id');
   var prefixWrap = document.getElementById('article-prefix-wrap');
   var prefixSel = document.getElementById('prefix_id');

@@ -19,6 +19,9 @@ class ToastUIAssetController
 
     public function serve(string $path): void
     {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close(); // statik dosya: oturum kilidi paralel istekleri bloklamasın
+        }
         $path = str_replace(['../', '..\\'], '', $path);
         $path = trim($path, '/');
         if ($path === '') {

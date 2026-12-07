@@ -1,7 +1,6 @@
 {# Etkinlik araç çubuğu + filtreler #}
 {% set u = profileUser ?? null %}
 {% set activityFilter = activityFilter ?? 'all' %}
-{% set idelistEnabled = idelistEnabled ?? (idelist_enabled ?? false) %}
 {% set portalEnabled = portal_enabled ?? false %}
 {% if u %}
 {% set baseUrl = core_url('member/' ~ member_url_path(u)) %}
@@ -13,9 +12,9 @@
     {% if portalEnabled %}
     <a href="{{ baseUrl }}?filter=articles" class="ips-activity-filters__chip{% if activityFilter == 'articles' %} is-active{% endif %}">{{ core__('member.filter_articles') }}</a>
     {% endif %}
-    {% if idelistEnabled %}
-    <a href="{{ baseUrl }}?filter=ideas" class="ips-activity-filters__chip{% if activityFilter == 'ideas' %} is-active{% endif %}">{{ core__('member.filter_ideas') }}</a>
-    {% endif %}
+    {% for key, ex in profileExtras ?? {} %}
+    <a href="{{ baseUrl }}?filter={{ key }}" class="ips-activity-filters__chip{% if activityFilter == key %} is-active{% endif %}">{{ core_e(ex.label) }}</a>
+    {% endfor %}
   </nav>
 </div>
 {% endif %}

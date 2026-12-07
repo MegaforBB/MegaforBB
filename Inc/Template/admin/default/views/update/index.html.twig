@@ -1,0 +1,194 @@
+{% extends 'base.html.twig' %}
+{% set adminPath = adminPath ?? 'admin' %}
+{% set available = available ?? {} %}
+{% set state = state ?? {} %}
+{% set newer = available.newer|default(false) %}
+{% block content %}
+<div class="page-header d-print-none">
+    <div class="container-lg">
+        <h2 class="page-title"><i class="ti ti-cloud-download me-2"></i>{{ lang('admin.update.title') }}</h2>
+        <div class="text-muted mt-1">{{ lang('admin.update.description') }}</div>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="container-lg">
+        {% if flashOk %}<div class="alert alert-success alert-dismissible">{{ flashOk|e }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
+        {% if flashError %}<div class="alert alert-danger alert-dismissible">{{ flashError|e }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
+
+        <div id="upd-error" class="alert alert-danger d-none"></div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-4">
+                        <div class="text-muted small">{{ lang('admin.update.installed') }}</div>
+                        <div class="h2 mb-0">v{{ version|e }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-muted small">{{ lang('admin.update.latest') }}</div>
+                        <div class="h2 mb-0">{% if available.latest is defined and available.latest %}v{{ available.latest|e }}{% else %}—{% endif %}</div>
+                        <div class="text-muted small">{{ lang('admin.update.last_check') }}: {{ available.checked_at|default(lang('admin.update.never'))|e }}</div>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <form action="{{ core_url(adminPath ~ '/update/check') }}" method="post" class="d-inline">
+                            <input type="hidden" name="_token" value="{{ csrfToken }}">
+                            <button type="submit" class="btn btn-outline-primary" id="btn-check"><i class="ti ti-refresh me-1"></i>{{ lang('admin.update.check_btn') }}</button>
+                        </form>
+                        {% if newer %}
+                        <button type="button" class="btn btn-primary ms-1" id="btn-update"><i class="ti ti-download me-1"></i>{{ lang('admin.update.update_btn') }}</button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if available.error|default('') != '' %}
+                <div class="alert alert-warning mt-3 mb-0">{{ lang('admin.update.check_failed') }} {{ available.error|e }}</div>
+                {% endif %}
+                {% if newer and available.notes|default([])|length > 0 %}
+                <hr>
+                <div class="fw-semibold mb-1">{{ lang('admin.update.release_notes') }}</div>
+                <ul class="mb-0">{% for n in available.notes %}<li>{{ n|e }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if channelOn|default(false) %}
+        {% set ch = channel|default({}) %}
+        <div class="card mb-4 border-info">
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-lock-square me-1"></i>{{ lang('admin.update.channel_title') }}</h3></div>
+            <div class="card-body">
+                {% if ch.pending is defined and ch.pending %}
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-semibold">{{ ch.pending.title|e }} <span class="text-muted small">({{ ch.pending.id|e }})</span></div>
+                        <div class="text-muted small">{{ lang('admin.update.channel_files', {'count': ch.pending.files}) }}{% if ch.pending.created %} · {{ ch.pending.created|e }}{% endif %}</div>
+                        {% if ch.pending.notes|length > 0 %}<ul class="mb-0 mt-2">{% for n in ch.pending.notes %}<li>{{ n|e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    <button type="button" class="btn btn-info" id="btn-channel"><i class="ti ti-download me-1"></i>{{ lang('admin.update.channel_btn') }}</button>
+                </div>
+                {% else %}
+                <div class="text-muted">{{ lang('admin.update.channel_empty') }}{% if ch.checked_at|default('') != '' %} <span class="small">({{ lang('admin.update.last_check') }}: {{ ch.checked_at|e }})</span>{% endif %}</div>
+                {% endif %}
+                {% if ch.error|default('') != '' %}<div class="alert alert-warning mt-3 mb-0">{{ lang('admin.update.check_failed') }} {{ ch.error|e }}</div>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card mb-4 {{ (running or state.status|default('') == 'running') ? '' : 'd-none' }}" id="upd-progress-card">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.update.progress') }}</h3></div>
+            <div class="card-body">
+                <div class="progress mb-2"><div class="progress-bar progress-bar-striped progress-bar-animated" id="upd-bar" style="width: {{ state.progress|default(0) }}%"></div></div>
+                <div class="mb-2" id="upd-msg">{{ state.message|default('')|e }}</div>
+                <pre class="bg-dark text-light p-2 rounded small mb-0" style="max-height:220px;overflow:auto" id="upd-log"></pre>
+            </div>
+        </div>
+
+        {% if pendingMigrations|length > 0 %}
+        <div class="card mb-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div><i class="ti ti-database me-1"></i>{{ lang('admin.update.pending_migrations', {'count': pendingMigrations|length}) }}</div>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-migrate">{{ lang('admin.update.migrate_btn') }}</button>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card mb-4">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.update.prereq') }}</h3></div>
+            <div class="list-group list-group-flush">
+                {% for c in checks %}
+                <div class="list-group-item d-flex justify-content-between">
+                    <span>{{ c.label|e }}{% if not c.ok and c.detail %} <span class="text-muted small">— {{ c.detail|e }}</span>{% endif %}</span>
+                    {% if c.ok %}<span class="badge bg-success">OK</span>{% elseif c.critical %}<span class="badge bg-danger">!</span>{% else %}<span class="badge bg-warning">!</span>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.update.history') }}</h3></div>
+            {% if history|length == 0 %}
+            <div class="card-body text-muted">{{ lang('admin.update.history_empty') }}</div>
+            {% else %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead><tr><th scope="col">{{ lang('admin.update.col_date') }}</th><th scope="col">{{ lang('admin.update.col_change') }}</th><th scope="col">{{ lang('admin.update.col_status') }}</th><th scope="col">{{ lang('admin.update.col_message') }}</th></tr></thead>
+                    <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td class="text-nowrap">{{ h.at|e }}</td>
+                        <td class="text-nowrap">v{{ h.from|e }} → v{{ h.to|e }}</td>
+                        <td>{% if h.status == 'success' %}<span class="badge bg-success">OK</span>{% else %}<span class="badge bg-danger">{{ h.status|e }}</span>{% endif %}</td>
+                        <td>{{ h.message|e }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.update.changelog') }}</h3></div>
+            <div class="card-body">
+                {% for ver, rel in changelog %}
+                <div class="mb-2">
+                    <a class="fw-semibold" href="{{ core_url(adminPath ~ '/update/releases/' ~ ver) }}">v{{ ver|e }}</a>
+                    <span class="text-muted small">{{ rel.date|default('')|e }}</span> — {{ rel.title|default('')|e }}
+                </div>
+                {% endfor %}
+                <a class="btn btn-sm btn-outline-primary mt-2" href="{{ core_url(adminPath ~ '/update/releases') }}">{{ lang('admin.update.all_releases') }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var base = {{ core_url(adminPath ~ '/update')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+    var token = {{ csrfToken|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+    var card = document.getElementById('upd-progress-card'), bar = document.getElementById('upd-bar'),
+        msg = document.getElementById('upd-msg'), logEl = document.getElementById('upd-log'), err = document.getElementById('upd-error');
+    var busy = false;
+
+    function showError(t) { err.textContent = t; err.classList.remove('d-none'); }
+
+    function poll() {
+        fetch(base + '/status', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(function (s) {
+                card.classList.remove('d-none');
+                bar.style.width = (s.progress || 0) + '%';
+                msg.textContent = s.message || '';
+                logEl.textContent = (s.log || []).join('\n');
+                logEl.scrollTop = logEl.scrollHeight;
+                if (s.status === 'running') { setTimeout(poll, 2000); return; }
+                if (s.status === 'success') { msg.textContent = {{ lang('admin.update.done_reload')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}; setTimeout(function () { location.href = base; }, 1500); return; }
+                bar.classList.remove('progress-bar-animated');
+                if (s.status && s.status !== 'idle') { showError({{ lang('admin.update.failed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }} + ': ' + (s.message || s.status)); }
+                busy = false;
+            })
+            .catch(function () { setTimeout(poll, 3000); }); // bakım geçişinde anlık kopmalar normal
+    }
+
+    function start(path, confirmText, confirmed) {
+        if (busy) { return; }
+        if (confirmText && !confirmed) {
+            window.admConfirm({ message: confirmText, type: 'danger' }).then(function (ok) { if (ok) { start(path, confirmText, true); } });
+            return;
+        }
+        busy = true; err.classList.add('d-none');
+        var fd = new FormData(); fd.append('_token', token);
+        fetch(base + path, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (!j.ok) { busy = false; showError(j.error || 'Hata'); return; } card.classList.remove('d-none'); setTimeout(poll, 1000); })
+            .catch(function () { setTimeout(poll, 2000); });
+    }
+
+    var u = document.getElementById('btn-update'), m = document.getElementById('btn-migrate');
+    if (u) { u.addEventListener('click', function () { start('/start', {{ lang('admin.update.update_confirm')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}); }); }
+    if (m) { m.addEventListener('click', function () { start('/migrate', ''); }); }
+    var ch = document.getElementById('btn-channel');
+    if (ch) { ch.addEventListener('click', function () { start('/channel', {{ lang('admin.update.update_confirm')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}); }); }
+    {% if running or state.status|default('') == 'running' %}busy = true; poll();{% endif %}
+})();
+</script>
+{% endblock %}

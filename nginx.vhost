@@ -9,8 +9,8 @@ server {
   http3 off;
   {{ssl_certificate_key}}
   {{ssl_certificate}}
-  server_name megaforbb.com.tr;
-  return 301 https://www.megaforbb.org$request_uri;
+  server_name megaforbb.com.tr www.megaforbb.com.tr;
+  return 301 https://www.forum.megaforbb.org$request_uri;
 }
 
 server {

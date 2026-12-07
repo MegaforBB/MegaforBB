@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Models\DocPage;
+use Modules\Docs\Models\DocPage;
 use App\Models\Forum;
 use App\Models\Tag;
 use App\Models\Topic;
@@ -20,6 +20,15 @@ class SitemapController extends BaseController
      */
     public function sitemap(): string
     {
+        // Eklenti (SeoPro) sitemap'i devralabilir: filtre string dönerse onu sunarız.
+        $override = $this->app->hooks()->applyFilters('seo.sitemap_response', null, $this->app);
+        if (is_string($override)) {
+            header('Content-Type: application/xml; charset=utf-8');
+            header('X-Robots-Tag: noindex');
+
+            return $override;
+        }
+
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex'); // Sitemap'ın kendisi indekslenmesin
         if (!headers_sent()) {
@@ -220,6 +229,14 @@ class SitemapController extends BaseController
      */
     public function robots(): string
     {
+        $override = $this->app->hooks()->applyFilters('seo.robots_response', null, $this->app);
+        if (is_string($override)) {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $override;
+
+            return '';
+        }
+
         header('Content-Type: text/plain; charset=utf-8');
 
         $baseUrl = rtrim((string) core_config('app.url', ''), '/');

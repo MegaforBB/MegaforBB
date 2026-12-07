@@ -31,7 +31,8 @@
             "App\\Database\\Seeders\\": "App/Database/seeders/",
             "Forecor\\Core\\": "Forecor/Core/",
             "Forecor\\": "Forecor/",
-            "Plugins\\": "Inc/Plugin/"
+            "Plugins\\": "Inc/Plugin/",
+            "Modules\\": "Inc/Module/"
         },
         "files": [
             "Forecor/Core/config.php",

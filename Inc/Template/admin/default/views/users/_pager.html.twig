@@ -1,0 +1,8 @@
+{% if pages > 1 %}
+{% set qs = {q: f.q, role: f.role, status: f.status, per: f.per} %}
+<div class="d-flex align-items-center justify-content-center gap-2 mt-3">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ core_url(adminPath ~ '/users') }}?{{ qs|merge({page: page - 1})|url_encode }}">&laquo; {{ core_e(admin__('users.prev')) }}</a>{% else %}<span class="btn btn-sm btn-outline-secondary disabled">&laquo; {{ core_e(admin__('users.prev')) }}</span>{% endif %}
+    <span class="text-muted small">{{ admin__('users.page_of')|replace({':page': page, ':pages': pages}) }}</span>
+    {% if page < pages %}<a class="btn btn-sm btn-outline-secondary" href="{{ core_url(adminPath ~ '/users') }}?{{ qs|merge({page: page + 1})|url_encode }}">{{ core_e(admin__('users.next')) }} &raquo;</a>{% else %}<span class="btn btn-sm btn-outline-secondary disabled">{{ core_e(admin__('users.next')) }} &raquo;</span>{% endif %}
+</div>
+{% endif %}

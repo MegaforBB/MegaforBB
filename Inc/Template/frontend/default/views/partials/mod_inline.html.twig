@@ -1,0 +1,109 @@
+{#
+  Inline moderasyon bileşenleri (WP3). Yalnızca modCaps'in (forum kapsamlı) izin verdiği öğeler görünür; sunucu yine doğrular.
+  Kullanım:  {% import 'partials/mod_inline.html.twig' as modui %}
+    {{ modui.topic_menu(topic, mc, cu, canEdit, isArticle) }}   konu başlığı menüsü
+    {{ modui.post_menu(p, topic, mc, cu) }}                      mesaj başına menü
+    {{ modui.bulk_buttons(mc, topic) }}                          toplu seçim çubuğuna ek düğmeler
+    {{ modui.shell(mc, topic) }}                                 sayfada BİR kez: cfg + onay modalı + JS
+  Davranış: public/js/mod-inline.js. Metinler: Inc/Lang/{tr,en}.d/front-modcp-inline.php.
+#}
+{% macro act(label, icon, url, tok, fields, o) %}
+{%- set o = o|default({}) -%}
+<button type="button" role="menuitem" class="mi-item{{ (o.danger ?? false) ? ' mi-danger' : '' }}" data-mi-act data-url="{{ url }}" data-tok="{{ tok }}" data-fields="{{ fields|json_encode|e('html_attr') }}"{% if o.json ?? false %} data-json{% endif %}{% if (o.confirm ?? '') != '' %} data-confirm="{{ o.confirm|e('html_attr') }}"{% endif %}{% if o.reason ?? 0 %} data-reason="{{ o.reason }}"{% endif %}><i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></button>
+{% endmacro %}
+
+{% macro lnk(label, icon, href) %}
+<a role="menuitem" class="mi-item" href="{{ href }}"><i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></a>
+{% endmacro %}
+
+{% macro topic_menu(topic, mc, cu, canEdit, isArticle) %}
+{% import _self as m %}
+{% set mc = mc ?? {} %}
+{% if cu and (canEdit or (mc.any ?? false)) %}
+{% set tp = topic_url_path(topic) %}
+{% set tid = topic.id %}
+{% set inl = core_url('moderation/inline') %}
+{% set appr = (topic.is_approved ?? 1) %}
+<div class="mi-wrap">
+  <button type="button" class="mi-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="mi-m-topic"><i class="fa-solid fa-bars" aria-hidden="true"></i><span>{{ core__('topic.actions') }}</span></button>
+  <div id="mi-m-topic" class="mi-menu" role="menu" aria-label="{{ core__('modi.menu_topic')|e('html_attr') }}" hidden>
+    {% if not isArticle and (canEdit or (mc.edit_thread ?? false)) %}{{ m.lnk(core__('topic.edit_title_label'), 'pen', core_url('topic/' ~ tp ~ '/edit')) }}{% endif %}
+    {% if mc.sticky ?? false %}{{ m.act(topic.is_sticky ? core__('topic.unsticky') : core__('topic.sticky'), 'thumbtack', core_url('topic/' ~ tp ~ '/toggle-sticky'), 'topic', {}) }}{% endif %}
+    {% if mc.lock ?? false %}{{ m.act(topic.is_locked ? core__('topic.unlock') : core__('topic.lock'), 'lock', core_url('topic/' ~ tp ~ '/toggle-lock'), 'topic', {}) }}{% endif %}
+    {% if mc.hide ?? false %}{{ m.act((topic.is_private ?? 0) == 1 ? core__('modi.show') : core__('modi.hide'), 'eye-slash', core_url('forum/' ~ topic.forum_id ~ '/bulk'), 'bulk', {bulk_action: ((topic.is_private ?? 0) == 1 ? 'show' : 'hide'), mode: 'ids', 'topic_ids[]': tid}, {json: true}) }}{% endif %}
+    {% if mc.approve ?? false %}{% if appr %}{{ m.act(core__('modi.unapprove'), 'ban', core_url('topic/' ~ tid ~ '/unapprove'), 'inline', {}, {confirm: core__('modi.c_topic_unapprove'), reason: 1}) }}{% else %}{{ m.act(core__('modi.approve'), 'check', core_url('topic/' ~ tid ~ '/approve'), 'inline', {}) }}{% endif %}{% endif %}
+    {% if mc.move ?? false %}{{ m.lnk(core__('topic.move'), 'arrows-alt', core_url('topic/' ~ tp ~ '/move')) }}{% endif %}
+    {% if mc.merge ?? false %}{{ m.lnk(core__('topic.merge_with'), 'link', core_url('topic/' ~ tp ~ '/merge')) }}{% endif %}
+    {% if (mc.split ?? false) and not isArticle %}{{ m.lnk(core__('modi.split'), 'code-branch', core_url('topic/' ~ tid ~ '/split')) }}{% endif %}
+    {% if mc.convert ?? false %}{% if isArticle %}{{ m.act(core__('article.convert_to_forum'), 'comments', core_url('article/' ~ tid ~ '/convert-to-forum'), 'topic', {}, {confirm: core__('article.convert_confirm')}) }}{% else %}{{ m.act(core__('topic.convert_to_article'), 'newspaper', core_url('topic/' ~ tp ~ '/convert-to-article'), 'topic', {}, {confirm: core__('topic.convert_to_article_confirm')}) }}{% endif %}{% endif %}
+    {% if (mc.delete ?? false) or (mc.undelete ?? false) or (mc.hard_delete ?? false) %}<div class="mi-sep" role="separator"></div>{% endif %}
+    {% if topic.deleted_at ?? null %}
+      {% if mc.undelete ?? false %}{{ m.act(core__('modi.restore'), 'rotate-left', core_url('topic/' ~ tid ~ '/restore'), 'inline', {}) }}{% endif %}
+    {% elseif mc.delete ?? false %}
+      {{ m.act(core__('topic.delete_topic'), 'trash', core_url('topic/' ~ tp ~ '/delete'), 'delete', {}, {confirm: core__('topic.delete_topic_confirm'), danger: true}) }}
+    {% endif %}
+    {% if mc.hard_delete ?? false %}{{ m.act(core__('modi.hard_delete'), 'trash-can-arrow-up', core_url('topic/' ~ tid ~ '/hard-delete'), 'inline', {}, {confirm: core__('modi.c_topic_hard_delete'), reason: 2, danger: true}) }}{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro post_menu(p, topic, mc, cu) %}
+{% import _self as m %}
+{% set mc = mc ?? {} %}
+{% if cu and (mc.any ?? false) %}
+{% set pid = p.id %}
+{% set inl = core_url('moderation/inline') %}
+{% set gone = p.deleted_at ?? null %}
+{% set appr = (p.is_approved ?? 1) %}
+{% set first = p.is_first_post ?? false %}
+{% if gone %}<span class="mi-badge">{{ core__('modi.badge_deleted') }}</span>{% endif %}
+{% if not appr %}<span class="mi-badge mi-badge-w">{{ core__('modi.badge_unapproved') }}</span>{% endif %}
+<div class="mi-wrap">
+  <button type="button" class="mi-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="mi-m-post-{{ pid }}" aria-label="{{ core__('modi.menu_post')|e('html_attr') }}"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>{{ core__('modi.menu') }}</span></button>
+  <div id="mi-m-post-{{ pid }}" class="mi-menu" role="menu" aria-label="{{ core__('modi.menu_post')|e('html_attr') }}" hidden>
+    {% if mc.edit_post ?? false %}{{ m.lnk(core__('post.edit'), 'pen', first ? core_url('topic/' ~ topic_url_path(topic) ~ '/edit') : core_url('post/' ~ post_url_path(p) ~ '/edit')) }}{% endif %}
+    {% if mc.approve_post ?? false %}{% if appr %}{% if not first %}{{ m.act(core__('modi.unapprove'), 'ban', inl, 'inline', {action: 'post_unapprove', 'ids[]': pid}, {json: true, confirm: core__('modi.c_post_unapprove'), reason: 1}) }}{% endif %}{% else %}{{ m.act(core__('modi.approve'), 'check', inl, 'inline', {action: 'post_approve', 'ids[]': pid}, {json: true}) }}{% endif %}{% endif %}
+    {% if (mc.warn ?? false) and (p.user_id ?? 0) != cu.id %}{{ m.lnk(core__('modi.warn'), 'triangle-exclamation', core_url('moderation/warnings/new?user_id=' ~ (p.user_id ?? 0) ~ '&post_id=' ~ pid)) }}{% endif %}
+    {% if (mc.view_ip ?? false) and (p.user_id ?? 0) %}{{ m.lnk(core__('modi.ip'), 'network-wired', core_url('moderation/users/' ~ p.user_id)) }}{% endif %}
+    {% if mc.view_reports ?? false %}{{ m.lnk(core__('modi.reports'), 'flag', core_url('moderation/reports?post_id=' ~ pid)) }}{% endif %}
+    {% if (mc.delete_post ?? false) or (mc.undelete_post ?? false) or (mc.hard_delete_post ?? false) %}<div class="mi-sep" role="separator"></div>{% endif %}
+    {% if gone %}
+      {% if mc.undelete_post ?? false %}{{ m.act(core__('modi.restore'), 'rotate-left', inl, 'inline', {action: 'post_restore', 'ids[]': pid}, {json: true}) }}{% endif %}
+    {% elseif (mc.delete_post ?? false) and not first %}
+      {{ m.act(core__('modi.delete'), 'trash', inl, 'inline', {action: 'post_delete', 'ids[]': pid}, {json: true, confirm: core__('modi.c_post_delete'), reason: 1, danger: true}) }}
+    {% endif %}
+    {% if (mc.hard_delete_post ?? false) and not first %}{{ m.act(core__('modi.hard_delete'), 'trash-can-arrow-up', core_url('post/' ~ pid ~ '/hard-delete'), 'inline', {}, {confirm: core__('modi.c_post_hard_delete'), reason: 2, danger: true}) }}{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro bulk_buttons(mc, topic) %}
+{% set mc = mc ?? {} %}
+{% set inl = core_url('moderation/inline') %}
+{% if mc.approve_post ?? false %}<button type="button" class="mi-bulk-btn" data-mi-act data-json data-url="{{ inl }}" data-tok="inline" data-ids-field="ids[]" data-fields="{{ {action: 'post_approve'}|json_encode|e('html_attr') }}">{{ core__('modi.bulk_approve') }}</button>{% endif %}
+{% if mc.undelete_post ?? false %}<button type="button" class="mi-bulk-btn" data-mi-act data-json data-url="{{ inl }}" data-tok="inline" data-ids-field="ids[]" data-fields="{{ {action: 'post_restore'}|json_encode|e('html_attr') }}">{{ core__('modi.bulk_restore') }}</button>{% endif %}
+{% if mc.split ?? false %}<button type="button" class="mi-bulk-btn" data-mi-act data-href-ids="{{ core_url('topic/' ~ topic.id ~ '/split') }}">{{ core__('modi.bulk_split') }}</button>{% endif %}
+{% endmacro %}
+
+{% macro shell(mc, topic) %}
+{% if (mc ?? {}).any ?? false %}
+<div id="mod-inline-cfg" hidden
+  data-tok-inline="{{ core_csrf_token('mod_inline') }}" data-tok-topic="{{ core_csrf_token('topic_action') }}" data-tok-delete="{{ core_csrf_token('delete_topic') }}" data-tok-bulk="{{ core_csrf_token('forum_bulk') }}"
+  data-t-done="{{ core__('modi.done')|e('html_attr') }}" data-t-done_n="{{ core__('modi.done_n')|e('html_attr') }}" data-t-error="{{ core__('modi.error')|e('html_attr') }}"
+  data-t-forbidden="{{ core__('modi.forbidden')|e('html_attr') }}" data-t-csrf="{{ core__('modi.csrf')|e('html_attr') }}" data-t-pick="{{ core__('modi.pick')|e('html_attr') }}"
+  data-t-reason_opt="{{ core__('modi.reason_opt')|e('html_attr') }}" data-t-reason_req="{{ core__('modi.reason_req')|e('html_attr') }}" data-t-reason_missing="{{ core__('modi.reason_missing')|e('html_attr') }}"
+  data-flash-ok="{{ flash('mod_ok')|e('html_attr') }}" data-flash-err="{{ flash('mod_error')|e('html_attr') }}"></div>
+<div id="mi-modal-ov" class="mi-ov" hidden>
+  <div class="mi-modal" role="alertdialog" aria-modal="true" aria-labelledby="mi-msg">
+    <p id="mi-msg" data-mi-msg></p>
+    <label data-mi-rlabel for="mi-reason" hidden></label>
+    <textarea id="mi-reason" rows="3" maxlength="500" hidden></textarea>
+    <div class="mi-err" role="alert"></div>
+    <div class="mi-actions"><button type="button" data-mi-cancel>{{ core__('common.cancel') }}</button><button type="button" class="mi-ok">{{ core__('modi.confirm') }}</button></div>
+  </div>
+</div>
+<script src="{{ core_url('js/mod-inline.js') }}?v={{ public_asset_ver('js/mod-inline.js') }}" defer></script>
+{% endif %}
+{% endmacro %}

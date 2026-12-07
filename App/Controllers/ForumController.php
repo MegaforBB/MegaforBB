@@ -54,6 +54,74 @@ class ForumController extends BaseController
         return $this->renderForumDisplay($forum);
     }
 
+    /**
+     * Forum konu listesinde toplu moderasyon (AJAX, JSON). mode=ids: topic_ids[] (max 500);
+     * mode=all: sunucu filtresi (period) + cursor ile parçalı işleme, her çağrı bir parça (chunk) işler.
+     */
+    public function bulk(string $id): string
+    {
+        $user = $this->app->auth()->user();
+        $forum = ctype_digit($id) ? Forum::find((int) $id) : null;
+        if (!$user || !$forum) {
+            $this->json(['ok' => false, 'error' => 'forbidden'], $user ? 404 : 401);
+            return '';
+        }
+        if (!core_csrf_valid('forum_bulk', (string) ($_POST['_token'] ?? ''))) {
+            $this->json(['ok' => false, 'error' => core__('common.invalid_csrf')], 419);
+            return '';
+        }
+        $svc = new \App\Services\TopicBulkModerationService($this->app);
+        $action = (string) ($_POST['bulk_action'] ?? '');
+        if (!in_array($action, $svc->allowedActions($user, $forum, true), true)) {
+            \App\Services\Moderation\ModLogService::denied($user, 'bulk_' . preg_replace('/[^a-z_]/', '', $action), 'forum', (int) $forum->id, (int) $forum->id);
+            $this->json(['ok' => false, 'error' => lang('topic.no_permission')], 403);
+            return '';
+        }
+        $targetId = (int) ($_POST['target_forum_id'] ?? 0);
+        $mode = (string) ($_POST['mode'] ?? 'ids');
+        $cursor = 0;
+        $total = null;
+        try {
+            if ($mode === 'all') {
+                $filter = ['period' => (string) ($_POST['period'] ?? '')];
+                $chunk = max(1, min((int) ($_POST['chunk'] ?? \App\Services\TopicBulkModerationService::MAX_CHUNK), \App\Services\TopicBulkModerationService::MAX_CHUNK));
+                $cursor = max(0, (int) ($_POST['cursor'] ?? 0));
+                $ids = $svc->idsByFilter((int) $forum->id, $filter, $cursor, $chunk);
+                $total = $svc->countByFilter((int) $forum->id, $filter);
+                $finished = count($ids) < $chunk;
+                if ($ids) {
+                    $cursor = max($ids);
+                }
+            } else {
+                $ids = isset($_POST['topic_ids']) && is_array($_POST['topic_ids']) ? array_map('intval', $_POST['topic_ids']) : [];
+                if (count($ids) > \App\Services\TopicBulkModerationService::MAX_IDS) {
+                    $this->json(['ok' => false, 'error' => core__('api.bulk_max_ids', ['count' => \App\Services\TopicBulkModerationService::MAX_IDS])], 422);
+                    return '';
+                }
+                $finished = true;
+            }
+            // Seçilen konular yalnızca bu forum veya alt forumlarından olabilir
+            $scope = array_merge([(int) $forum->id], Forum::where('parent_id', $forum->id)->pluck('id')->map(fn ($v) => (int) $v)->all());
+            if ($ids && $mode !== 'all') {
+                $tq = in_array($action, ['restore', 'hard_delete'], true) ? \App\Models\Topic::withTrashed() : \App\Models\Topic::query();
+                $ids = $tq->whereIn('id', $ids)->whereIn('forum_id', $scope)->pluck('id')->map(fn ($v) => (int) $v)->all();
+            }
+            $res = $svc->apply($user, $action, $ids, $targetId ?: null, (int) ($_POST['target_topic_id'] ?? 0) ?: null, trim((string) ($_POST['reason'] ?? '')) ?: null);
+        } catch (\DomainException $e) {
+            $this->json(['ok' => false, 'error' => lang('topic.move_target_forum_not_found')], 422);
+            return '';
+        } catch (\Throwable $e) {
+            error_log('Topic bulk error: ' . $e->getMessage());
+            $this->json(['ok' => false, 'error' => 'error'], 500);
+            return '';
+        }
+        $this->app->cache()->delete('home_categories');
+        $this->app->cache()->delete('forum_stats');
+        $this->json(['ok' => true, 'done' => $res['done'], 'skipped' => $res['skipped'], 'processed' => count($ids),
+            'cursor' => $cursor, 'total' => $total, 'finished' => $finished]);
+        return '';
+    }
+
     private function renderForumDisplay(Forum $forum): string
     {
         $user = $this->app->auth()->user();
@@ -130,11 +198,12 @@ class ForumController extends BaseController
                     ->all();
             }
         }
-        $topics = $topics->filter(function ($t) use ($userId, $userRid, $viewerTopicIds) {
+        $canSeeHidden = \App\Services\Moderation\ModPermissionService::can($user, 'mod.hide_thread', $forum);
+        $topics = $topics->filter(function ($t) use ($userId, $canSeeHidden, $viewerTopicIds) {
             if (!$t->is_private) {
                 return true;
             }
-            return $userId === (int)($t->user_id ?? 0) || $userRid === 1 || $userRid === 2
+            return $userId === (int)($t->user_id ?? 0) || $canSeeHidden
                 || in_array((int)$t->id, $viewerTopicIds, true);
         });
         if ($user) {
@@ -199,7 +268,22 @@ class ForumController extends BaseController
         } else {
             $paginationBase .= '?';
         }
+        $bulkActions = [];
+        $bulkTargets = [];
+        $bulkTotalAll = 0;
+        if ($user) {
+            $bulkSvc = new \App\Services\TopicBulkModerationService($this->app);
+            $bulkActions = $bulkSvc->allowedActions($user, $forum);
+            if ($bulkActions) {
+                $bulkTargets = in_array('move', $bulkActions, true) ? $bulkSvc->moveTargets($user, 'mod.move_thread', isset(\App\Services\TopicBulkModerationService::articleForumIds()[(int) $forum->id])) : [];
+                $bulkTotalAll = $bulkSvc->countByFilter((int) $forum->id, ['period' => $period]);
+            }
+        }
         return $this->layout('forum_display', [
+            'bulk_actions' => $bulkActions,
+            'bulk_targets' => $bulkTargets,
+            'bulk_total_all' => $bulkTotalAll,
+            'bulk_url' => core_url('forum/' . (int) $forum->id . '/bulk'),
             'forum' => $forum,
             'subforums' => $subforumsForView,
             'parent_forum' => $parentForum,
@@ -234,6 +318,20 @@ class ForumController extends BaseController
                 $q->whereIn('type', $this->getTopicListTypes())->orWhereNull('type');
             })
             ->whereNull('deleted_at');
+
+        // Onay bekleyen konular: yalnız sahibi ve mod.view_moderated kapsamındaki moderatörler görür
+        $modScope = \App\Services\Moderation\ModPermissionService::forumIdsFor($this->app->auth()->user(), 'mod.view_moderated');
+        if ($modScope !== '*') {
+            $query->where(function ($q) use ($modScope, $currentUserId) {
+                $q->where('is_approved', 1);
+                if ($currentUserId) {
+                    $q->orWhere('user_id', $currentUserId);
+                }
+                if ($modScope) {
+                    $q->orWhereIn('forum_id', $modScope);
+                }
+            });
+        }
 
         $allowedPeriods = ['24h' => 86400, '3d' => 259200, '7d' => 604800, '1m' => 2592000];
         if ($period !== '' && isset($allowedPeriods[$period])) {
@@ -616,6 +714,7 @@ class ForumController extends BaseController
                 $viewerIds = array_diff($viewerIds, [(int) $user->id]);
             }
 
+            $pendingApproval = !$isScheduled && \App\Services\TopicService::requiresApproval($forum, $user, true);
             $topicService = core_make(\App\Services\TopicService::class, null, $this->app);
             $topic = $topicService->createTopic(
                 $forum,
@@ -631,7 +730,8 @@ class ForumController extends BaseController
                 $attachmentIds,
                 $tagIds,
                 $viewerIds,
-                $pollData
+                $pollData,
+                $pendingApproval
             );
 
             $this->app->security()->recordAction(\App\Services\SecurityService::ACTION_NEW_TOPIC, (int) $user->id, \App\Services\SecurityService::clientIp());
@@ -639,6 +739,11 @@ class ForumController extends BaseController
             $topicId = (int) $topic->id;
             $dbType = $topicType === 'article' ? 'article' : ($topicType === 'auction' ? 'auction' : ($isQuestion ? 'question' : 'topic'));
 
+            if ($pendingApproval) {
+                $this->app->session()->getFlashBag()->add('topic_ok', lang('modact.topic_pending_approval'));
+                $this->redirect($urls['display']);
+                return '';
+            }
             if ($isScheduled) {
                 $this->app->session()->getFlashBag()->add('topic_ok', core__('topic_create.scheduled_success'));
                 $this->redirect($urls['display']);

@@ -104,7 +104,7 @@ class AdminPerformanceController extends AdminController
         }
 
         if (!core_csrf_valid(self::CSRF_TOKEN, (string)($_POST['_token'] ?? ''))) {
-            echo json_encode(['success' => false, 'message' => 'Invalid CSRF token.'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['success' => false, 'message' => lang('admin.performance.csrf_failed')], JSON_UNESCAPED_UNICODE);
             return;
         }
 

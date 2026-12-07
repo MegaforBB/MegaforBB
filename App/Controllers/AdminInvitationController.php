@@ -34,6 +34,9 @@ class AdminInvitationController extends AdminController
     public function generate(): string
     {
         $adminPath = env('ADMIN_PATH', 'admin');
+        if (!core_csrf_valid(self::CSRF_TOKEN, (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url($adminPath . '/invitations'));
+        }
         $currentUser = $this->app->auth()->user();
 
         $code = strtoupper(\Illuminate\Support\Str::random(10));

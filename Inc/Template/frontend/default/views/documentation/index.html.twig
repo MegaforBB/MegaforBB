@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block head_extra %}
   {# Dokümantasyon stilleri public/css — main.css ile aynı sunum (theme-assets bağımlılığı yok) #}
-  <link rel="stylesheet" href="{{ core_url('css/documentation.css') }}?v={{ core_config('app.version', '1.0.0') }}">
+  <link rel="stylesheet" href="{{ core_url('css/documentation.css') }}?v={{ public_asset_ver('css/documentation.css') }}">
 {% endblock %}
 {% set docTitle = docTitle ?? 'Documentation' %}
 {% set sectionTree = sectionTree ?? [] %}

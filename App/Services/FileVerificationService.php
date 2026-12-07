@@ -132,7 +132,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'remote_manifest_fetch_failed',
-                'message' => 'GitHub manifest dosyası alınamadı.',
+                'message' => lang('admin.file_verification.msg_remote_fetch'),
             ];
         }
 
@@ -142,7 +142,7 @@ class FileVerificationService
                 return [
                     'success' => false,
                     'error' => 'remote_manifest_checksum_mismatch',
-                    'message' => 'GitHub manifest SHA-256 doğrulaması başarısız.',
+                    'message' => lang('admin.file_verification.msg_remote_sha'),
                     'expected_sha256' => strtolower(trim($expectedSha256)),
                     'actual_sha256' => $actual,
                 ];
@@ -154,7 +154,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'remote_manifest_invalid_json',
-                'message' => 'GitHub manifest JSON formatı geçersiz.',
+                'message' => lang('admin.file_verification.msg_remote_json'),
             ];
         }
 
@@ -163,7 +163,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'remote_manifest_invalid_payload',
-                'message' => 'GitHub manifest içeriği doğrulama için uygun değil.',
+                'message' => lang('admin.file_verification.msg_remote_content'),
             ];
         }
 
@@ -171,7 +171,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'remote_manifest_version_mismatch',
-                'message' => sprintf('Manifest sürümü beklenen sürümle eşleşmiyor (beklenen: %s, gelen: %s).', $expectedVersion, $manifest['version']),
+                'message' => lang('admin.file_verification.msg_version_mismatch', ['expected' => $expectedVersion, 'actual' => $manifest['version']]),
                 'expected_version' => $expectedVersion,
                 'actual_version' => $manifest['version'],
             ];
@@ -188,7 +188,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'remote_manifest_write_failed',
-                'message' => 'Manifest yerel diske kaydedilemedi.',
+                'message' => lang('admin.file_verification.msg_save_failed'),
             ];
         }
 
@@ -232,7 +232,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'manifest_not_found',
-                'message' => "Bu sürüm için lokal manifest bulunamadı (sürüm: {$version}). Önce bu kurulumda manifest oluşturun (CLI veya admin üzerinden).",
+                'message' => lang('admin.file_verification.msg_local_missing', ['version' => $version]),
                 'version' => $version,
                 'total' => 0,
                 'ok' => [],
@@ -253,7 +253,7 @@ class FileVerificationService
             return [
                 'success' => false,
                 'error' => 'manifest_invalid',
-                'message' => 'Manifest içeriği doğrulama için geçersiz.',
+                'message' => lang('admin.file_verification.msg_invalid_content'),
                 'version' => $version ?? Version::VERSION,
                 'total' => 0,
                 'ok' => [],

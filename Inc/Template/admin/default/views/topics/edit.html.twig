@@ -10,7 +10,7 @@
 {% set topicTypes = topicTypes ?? ['topic','article','question','poll'] %}
 {% set topicStatuses = topicStatuses ?? [] %}
 {% block content %}
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" integrity="sha384-vmPR5F5DxvnVZxuw9+hxaSj8MDX3rP49GZu/JvPS1qYD2xeg+0TGJUJ/H6e/HTkV" crossorigin="anonymous" rel="stylesheet">
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
@@ -19,7 +19,7 @@
                 <div class="text-muted mt-1">{{ core_e(topic.title ?? '') }}</div>
             </div>
             <div class="col-auto ms-auto d-print-none">
-                <a href="{{ core_url(adminPath ~ '/topic-settings') }}" class="btn btn-outline-secondary">{{ admin__('common.cancel')|default('İptal') }}</a>
+                <a href="{{ core_url(adminPath ~ '/topic-settings') }}" class="btn btn-outline-secondary">{{ admin__('common.cancel') }}</a>
                 {% if topic and topic.id %}
                 <a href="{{ topicPublicUrl|default(core_url('topic/' ~ topic.id)) }}" target="_blank" class="btn btn-outline-primary">{{ lang('admin.topic_settings.btn_view') }}</a>
                 {% endif %}
@@ -40,13 +40,13 @@
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <label class="form-label required">Başlık</label>
+                                <label class="form-label required">{{ lang('admin.topic_settings.col_title')|e }}</label>
                                 <input type="text" class="form-control" name="title" value="{{ core_e(topic.title ?? '') }}" required maxlength="255">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Slug</label>
+                                <label class="form-label">{{ lang('admin.topics.slug')|e }}</label>
                                 <input type="text" class="form-control bg-light" value="{{ core_e(topic.slug ?? '') }}" readonly>
-                                <small class="form-hint">Başlık kaydedilince otomatik güncellenir.</small>
+                                <small class="form-hint">{{ lang('admin.topics.slug_hint')|e }}</small>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">{{ lang('admin.topic_settings.forum') }}</label>
@@ -57,9 +57,9 @@
                                 </select>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Ön ek</label>
+                                <label class="form-label">{{ lang('admin.topics.prefix')|e }}</label>
                                 <select name="prefix_id" class="form-select">
-                                    <option value="">— Ön ek yok —</option>
+                                    <option value="">{{ lang('admin.topics.prefix_none')|e }}</option>
                                     {% for p in prefixes %}
                                     <option value="{{ p.id }}" {{ (topic.prefix_id ?? 0) == p.id ? 'selected' : '' }}>{{ core_e(p.name) }}</option>
                                     {% endfor %}
@@ -82,14 +82,14 @@
                                 </select>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Planlanmış yayın tarihi</label>
+                                <label class="form-label">{{ lang('admin.topics.scheduled_at')|e }}</label>
                                 <input type="datetime-local" class="form-control" name="scheduled_publish_at" value="{{ topic.scheduled_publish_at ? topic.scheduled_publish_at|date('Y-m-d\\TH:i') : '' }}">
                             </div>
                             {% if firstPost %}
                             <div class="mb-3">
                                 <label class="form-label">{{ lang('admin.topic_settings.first_post_body') }}</label>
                                 <textarea id="topic-first-post-editor" name="first_post_body" class="form-control">{{ firstPost.body ?? '' }}</textarea>
-                                <small class="form-hint">Mesaj içeriği (zengin metin editörü).</small>
+                                <small class="form-hint">{{ lang('admin.topics.body_hint')|e }}</small>
                             </div>
                             {% endif %}
                         </div>
@@ -98,28 +98,28 @@
                 <div class="col-lg-4">
                     <div class="card mb-3">
                         <div class="card-header">
-                            <h3 class="card-title">Seçenekler</h3>
+                            <h3 class="card-title">{{ lang('admin.topics.options')|e }}</h3>
                         </div>
                         <div class="card-body">
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" name="is_sticky" value="1" id="is_sticky" {{ topic.is_sticky ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is_sticky">Sabit (öne sabitle)</label>
+                                <label class="form-check-label" for="is_sticky">{{ lang('admin.topics.opt_sticky')|e }}</label>
                             </div>
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" name="is_locked" value="1" id="is_locked" {{ topic.is_locked ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is_locked">Kilitli</label>
+                                <label class="form-check-label" for="is_locked">{{ lang('admin.topics.opt_locked')|e }}</label>
                             </div>
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" name="is_private" value="1" id="is_private" {{ topic.is_private ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is_private">Gizli konu</label>
+                                <label class="form-check-label" for="is_private">{{ lang('admin.topics.opt_private')|e }}</label>
                             </div>
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" name="is_solved" value="1" id="is_solved" {{ topic.is_solved ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is_solved">Çözüldü (soru-cevap)</label>
+                                <label class="form-check-label" for="is_solved">{{ lang('admin.topics.opt_solved')|e }}</label>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Kabul edilen yanıt (post ID)</label>
-                                <input type="number" class="form-control" name="accepted_post_id" value="{{ topic.accepted_post_id ?? '' }}" min="0" placeholder="Boş bırakılabilir">
+                                <label class="form-label">{{ lang('admin.topics.accepted_post_id')|e }}</label>
+                                <input type="number" class="form-control" name="accepted_post_id" value="{{ topic.accepted_post_id ?? '' }}" min="0" placeholder="{{ lang('admin.topics.optional_ph')|e('html_attr') }}">
                             </div>
                         </div>
                     </div>
@@ -133,13 +133,13 @@
                                 <option value="{{ tag.id }}" {{ tag.id in topicTagIds ? 'selected' : '' }}>{{ core_e(tag.name) }}</option>
                                 {% endfor %}
                             </select>
-                            <small class="form-hint d-block mb-2">Ctrl/Cmd ile çoklu seçim. En fazla 5 etiket önerilir.</small>
+                            <small class="form-hint d-block mb-2">{{ lang('admin.topics.tags_multi_hint')|e }}</small>
                             <label class="form-label small text-muted">{{ lang('admin.topic_settings.new_tag_hint') }}</label>
                             <div class="input-group input-group-sm">
                                 <input type="text" name="new_tag_names" class="form-control" placeholder="{{ lang('admin.topic_settings.new_tag_placeholder') }}" value="">
                                 <span class="input-group-text bg-transparent border-0 px-1"></span>
                             </div>
-                            <small class="form-hint">Virgül veya noktalı virgülle ayırarak birden fazla yeni etiket ekleyebilirsiniz. Kaydet'e basınca oluşturulur.</small>
+                            <small class="form-hint">{{ lang('admin.topics.new_tags_hint')|e }}</small>
                         </div>
                     </div>
                     <div class="card">
@@ -155,16 +155,19 @@
 {% endblock %}
 {% block scripts %}
 {% if firstPost %}
-<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js" integrity="sha384-fq3mhgSZ+13XGKx7olcZUFWes9hDmAR3b/WnNLKH6fRFsHonf6CGG+Dj1wypCgLq" crossorigin="anonymous"></script>
+{% set snLang = ((locale|default('tr')|lower) starts with 'tr') ? 'tr-TR' : 'en-US' %}
+{% if snLang == 'tr-TR' %}
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js" integrity="sha384-cTttrayhpPBPl8ZGb0gZhHhTTiOFvVkHXRslylLlekxfHIrCcICwq97E/tILWkkw" crossorigin="anonymous"></script>
+{% endif %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var $ = window.jQuery;
     if (!$ || !$.fn.summernote) return;
     $('#topic-first-post-editor').summernote({
         height: 320,
-        placeholder: 'Mesaj içeriğini yazın...',
+        placeholder: '{{ lang('admin.topics.editor_placeholder')|e('js') }}',
         toolbar: [
             ['style', ['style']],
             ['font', ['bold', 'italic', 'underline', 'clear']],
@@ -174,7 +177,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ['insert', ['link', 'picture']],
             ['view', ['fullscreen', 'codeview']]
         ],
-        lang: 'tr-TR'
+        lang: '{{ snLang }}'
     });
 });
 </script>

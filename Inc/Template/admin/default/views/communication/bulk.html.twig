@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% set templates = templates ?? [] %}
 {% block content %}
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" integrity="sha384-vmPR5F5DxvnVZxuw9+hxaSj8MDX3rP49GZu/JvPS1qYD2xeg+0TGJUJ/H6e/HTkV" crossorigin="anonymous" rel="stylesheet">
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
@@ -47,14 +47,14 @@
                     <div class="mb-3">
                         <label class="form-label">{{ lang('admin.communication.load_template') }}</label>
                         <select id="template_select" class="form-select">
-                            <option value="">{{ lang('admin.common.choose')|default('Seçin...') }}</option>
+                            <option value="">{{ lang('admin.common.choose') }}</option>
                             {% for t in templates %}
                             <option value="{{ loop.index0 }}">{{ core_e(t.name) }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <script>
-                    window.messageTemplates = [{% for t in templates %}{"subject": {{ t.subject|json_encode|raw }}, "body_html": {{ t.body_html|json_encode|raw }}}{% if not loop.last %},{% endif %}{% endfor %}];
+                    window.messageTemplates = [{% for t in templates %}{"subject": {{ t.subject|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}, "body_html": {{ t.body_html|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}}{% if not loop.last %},{% endif %}{% endfor %}];
                     </script>
                     {% endif %}
                     <div class="mb-3">
@@ -80,8 +80,8 @@
         </div>
     </div>
 </div>
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js" integrity="sha384-fq3mhgSZ+13XGKx7olcZUFWes9hDmAR3b/WnNLKH6fRFsHonf6CGG+Dj1wypCgLq" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var target = document.getElementById('bulk_target');

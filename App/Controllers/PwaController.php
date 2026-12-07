@@ -16,7 +16,7 @@ class PwaController extends BaseController
     {
         if ($this->getSetting('pwa_enabled', '0') !== '1') {
             header('Content-Type: application/json; charset=utf-8');
-            return json_encode(['error' => 'PWA disabled'], JSON_UNESCAPED_UNICODE);
+            return json_encode(['error' => core__('pwa.disabled')], JSON_UNESCAPED_UNICODE);
         }
 
         $baseUrl = rtrim((string) core_config('app.url', ''), '/');

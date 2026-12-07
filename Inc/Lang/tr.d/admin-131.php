@@ -1,0 +1,40 @@
+<?php
+
+/** 1.3.1 yönetim paneli: erişilebilirlik, onay modalı, mobil menü anahtarları. */
+return [
+    'admin.a11y.skip_to_content' => 'İçeriğe geç',
+    'admin.a11y.main_nav'        => 'Ana menü',
+    'admin.a11y.sub_nav'         => 'Alt menü',
+    'admin.a11y.mobile_nav'      => 'Mobil gezinme',
+    'admin.a11y.close_menu'      => 'Menüyü kapat',
+    'admin.a11y.user_menu'       => 'Kullanıcı menüsü',
+    'admin.a11y.quick_actions'   => 'Hızlı eylemler',
+    'admin.a11y.menu_group'      => 'Menü grupları',
+    'admin.a11y.search_results'  => 'Arama sonuçları',
+    'admin.a11y.search_count'    => ':count sonuç bulundu',
+    'admin.a11y.select_row_for'  => ':name için satırı seç',
+    'admin.a11y.avatar_of'       => ':name avatarı',
+
+    'admin.confirm.title_warning' => 'Onay gerekli',
+    'admin.confirm.title_danger'  => 'İşlemi onaylayın',
+    'admin.confirm.title_typed'   => 'Geri alınamaz işlem',
+    'admin.confirm.btn_confirm'   => 'Onayla',
+    'admin.confirm.btn_delete'    => 'Evet, devam et',
+    'admin.confirm.btn_cancel'    => 'Vazgeç',
+    'admin.confirm.type_prompt'   => 'Onaylamak için :word yazın.',
+    'admin.confirm.type_label'    => 'Onay kelimesi',
+    'admin.confirm.word_delete'   => 'SİL',
+    'admin.confirm.word_reset'    => 'SIFIRLA',
+    'admin.confirm.irreversible'  => 'Bu işlem geri alınamaz.',
+    'admin.confirm.plugin_disable' => 'Bu eklenti kapatılacak. Ona bağlı özellikler ve sayfalar çalışmayabilir. Devam edilsin mi?',
+    'admin.confirm.attack_on'     => 'Saldırı modu AÇILACAK. Bu, tüm ziyaretçiler için sitenin güvenlik duruşunu değiştirir. Devam edilsin mi?',
+    'admin.confirm.attack_off'    => 'Saldırı modu KAPATILACAK. Siteyi koruyan ek kısıtlamalar kalkar. Devam edilsin mi?',
+    'admin.confirm.bulk_selected' => 'Seçili kayıtlara uygulanacak işlem',
+    'admin.confirm.bulk_topics_delete' => 'Seçili konulara toplu işlem uygulanacak. Devam edilsin mi?',
+    'admin.confirm.bulk_none'     => 'Hiçbir kayıt seçilmedi.',
+
+    'admin.sys_settings.storage_sync_confirm' => 'Eski yükleme dizinindeki dosyalar mevcut dizine taşınacak ve veritabanı yolları güncellenecek. Emin misiniz?',
+    'admin.search.result_link'    => 'Sayfaya git',
+    'admin.users.delete_confirm_named' => '":name" kullanıcısı silinecek. Bu işlem geri alınamaz. Emin misiniz?',
+    'admin.analytics.polling_stopped' => 'Canlı akış bağlantı hatası nedeniyle durduruldu. Yeniden başlatmak için sayfayı yenileyin.',
+];

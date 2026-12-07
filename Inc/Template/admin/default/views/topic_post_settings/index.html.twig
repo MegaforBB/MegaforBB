@@ -139,10 +139,10 @@
                                         <label class="form-label">{{ lang('admin.topic_post.post_editor_label') }}</label>
                                         <select name="post_editor" class="form-select">
                                             <option value="toast_ui" {{ (settings.post_editor ?? 'toast_ui') == 'toast_ui' ? 'selected' : '' }}>{{ lang('admin.topic_post.post_editor_toast_ui') }}</option>
-                                            <option value="tinymce" {{ (settings.post_editor ?? '') == 'tinymce' ? 'selected' : '' }}>{{ lang('admin.topic_post.post_editor_tinymce') }}</option>
-                                            <option value="ckeditor" {{ (settings.post_editor ?? '') == 'ckeditor' ? 'selected' : '' }}>{{ lang('admin.topic_post.post_editor_ckeditor') }}</option>
+                                            <option value="jodit" {{ (settings.post_editor ?? '') == 'jodit' ? 'selected' : '' }}>{{ lang('admin.topic_post.post_editor_jodit') }}</option>
+                                            <option value="summernote" {{ (settings.post_editor ?? '') == 'summernote' ? 'selected' : '' }}>{{ lang('admin.topic_post.post_editor_summernote') }}</option>
                                         </select>
-                                        <span class="form-hint">{{ lang('admin.topic_post.post_editor_hint') }}</span>
+                                        <span class="form-hint">{{ lang('admin.topic_post.post_editor_hint') }} <a href="{{ core_url(adminPath ~ '/editor-options') }}">{{ lang('admin.editor.title') }} →</a></span>
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-check form-switch">
@@ -156,9 +156,9 @@
                                         <label class="form-check form-switch">
                                             <input type="hidden" name="enable_inline_quotes" value="0">
                                             <input type="checkbox" name="enable_inline_quotes" value="1" class="form-check-input" {{ settings.enable_inline_quotes ?? true ? 'checked' : '' }}>
-                                            <span class="form-check-label">Satıriçi Alıntı Tasarımı (Nested Replies)</span>
+                                            <span class="form-check-label">{{ lang('admin.topic_post_settings.nested_title')|e }}</span>
                                         </label>
-                                        <span class="form-hint">Yorumlara direkt cevap yazıldığında alıntı formatında iç içe mesaj görünümünü aktif eder.</span>
+                                        <span class="form-hint">{{ lang('admin.topic_post_settings.nested_hint')|e }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -169,7 +169,7 @@
                     <div class="card">
                         <div class="card-body d-flex align-items-center justify-content-between">
                             <div class="text-muted">
-                                <i class="ti ti-info-circle me-1"></i>{{ lang('admin.topic_post.anti_bump_note', { link: '<a href="' ~ core_url(adminPath ~ '/security') ~ '">' ~ lang('admin.topic_post.security_link_text') ~ '</a>' })|raw }}
+                                <i class="ti ti-info-circle me-1"></i>{{ lang('admin.topic_post.anti_bump_note', { link: '<a href="' ~ core_url(adminPath ~ '/security') ~ '">' ~ core_e(lang('admin.topic_post.security_link_text')) ~ '</a>' })|lang_html }}
                             </div>
                             <div>
                                 <a href="{{ core_url(adminPath) }}" class="btn me-2">{{ lang('admin.common.cancel') }}</a>

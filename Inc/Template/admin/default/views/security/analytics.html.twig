@@ -9,15 +9,15 @@
         <div class="row g-2 align-items-center">
             <div class="col">
                 <h2 class="page-title">{{ lang('admin.analytics.title') }}</h2>
-                <div class="text-muted mt-1">{{ lang('admin.analytics.description') }} Son {{ retentionMinutes }} {{ lang('admin.analytics.retention_suffix') }}</div>
+                <div class="text-muted mt-1">{{ lang('admin.analytics.description') }} {{ lang('admin.analytics.retention_note', {count: retentionMinutes})|e }}</div>
             </div>
             <div class="col-auto d-flex flex-wrap gap-2 align-items-center">
                 <a href="{{ core_url(adminPath ~ '/security') }}" class="btn btn-outline-primary">{{ lang('admin.analytics.back_security') }}</a>
-                <form action="{{ core_url(adminPath ~ '/analytics/purge') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.analytics.purge_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/analytics/purge') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.analytics.purge_confirm')|e('html_attr') }}" data-confirm-type="danger">
                     {{ core_csrf_field('admin_security')|raw }}
                     <button type="submit" class="btn btn-outline-warning">{{ lang('admin.analytics.purge_btn') }}</button>
                 </form>
-                <form action="{{ core_url(adminPath ~ '/analytics/delete-all') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.analytics.delete_all_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/analytics/delete-all') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.analytics.delete_all_confirm')|e('html_attr') }}" data-confirm-type="typed" data-confirm-word="delete">
                     {{ core_csrf_field('admin_security')|raw }}
                     <button type="submit" class="btn btn-danger">{{ lang('admin.analytics.delete_all_btn') }}</button>
                 </form>
@@ -32,7 +32,7 @@
             <div class="col-auto">
                 <div class="card bg-primary-lt">
                     <div class="card-body py-2 px-3">
-                        <span class="text-muted small">Son {{ retentionMinutes }} {{ lang('admin.security.minutes') }} {{ lang('admin.analytics.visitors_label') }}</span>
+                        <span class="text-muted small">{{ lang('admin.analytics.visitors_recent', {count: retentionMinutes})|e }}</span>
                         <strong id="visitors-count">{{ visitorsInWindow }}</strong>
                     </div>
                 </div>
@@ -65,7 +65,7 @@
 {% block scripts %}
 <script>
 (function(){
-    var feedUrl = {{ core_url(adminPath ~ '/analytics/feed')|json_encode|raw }};
+    var feedUrl = {{ core_url(adminPath ~ '/analytics/feed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     var since = {{ lastTs }};
     var stream = document.getElementById('log-stream');
     var visitorsEl = document.getElementById('visitors-count');
@@ -79,8 +79,8 @@
 
     function poll() {
         var url = feedUrl + (feedUrl.indexOf('?') !== -1 ? '&' : '?') + 'since=' + since;
-        fetch(url, { credentials: 'same-origin' })
-            .then(function(r) { return r.json(); })
+        return fetch(url, { credentials: 'same-origin' })
+            .then(function(r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); })
             .then(function(d) {
                 if (d.raw && d.raw.length) {
                     var frag = document.createDocumentFragment();
@@ -107,20 +107,22 @@
                 }
                 if (d.since) since = d.since;
                 if (d.visitors_in_window !== undefined && visitorsEl) visitorsEl.textContent = d.visitors_in_window;
-                if (lastUpdateEl) lastUpdateEl.textContent = {{ lang('admin.analytics.last_update')|json_encode|raw }} + ' ' + formatTime();
+                if (lastUpdateEl) lastUpdateEl.textContent = {{ lang('admin.analytics.last_update')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }} + ' ' + formatTime();
                 if (liveBadge) { liveBadge.classList.remove('bg-secondary'); liveBadge.classList.add('bg-green-lt'); }
-            })
-            .catch(function() {
-                if (liveBadge) { liveBadge.classList.remove('bg-green-lt'); liveBadge.classList.add('bg-secondary'); }
             });
     }
 
-    if (stream && stream.querySelector('.text-muted') && stream.querySelector('.text-muted').textContent.indexOf({{ lang('admin.analytics.no_records_yet')|json_encode|raw }}) !== -1) {
+    if (stream && stream.querySelector('.text-muted') && stream.querySelector('.text-muted').textContent.indexOf({{ lang('admin.analytics.no_records_yet')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}) !== -1) {
         since = Math.floor(Date.now() / 1000);
     }
 
-    poll();
-    setInterval(poll, 2500);
+    // Sekme gizliyken istek atılmaz; hata olursa yoklama durur (admPoll: public/js/admin-131.js)
+    window.admPoll(poll, 2500, {
+        onStop: function() {
+            if (liveBadge) { liveBadge.classList.remove('bg-green-lt'); liveBadge.classList.add('bg-secondary'); }
+            if (lastUpdateEl) lastUpdateEl.textContent = {{ lang('admin.analytics.polling_stopped')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+        }
+    });
 })();
 </script>
 {% endblock %}

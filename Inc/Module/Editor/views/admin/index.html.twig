@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+<div class="page-header d-print-none"><div class="container-xl">
+    <h2 class="page-title">{{ lang('admin.editor.title') }}</h2>
+    <div class="text-muted mt-1">{{ lang('admin.editor.intro') }}</div>
+</div></div>
+<div class="page-body"><div class="container-xl">
+    {% if flashOk %}<div class="alert alert-success" role="status">{{ flashOk }}</div>{% endif %}
+
+    <ul class="nav nav-tabs mb-3">
+        {% for e in editors %}
+        <li class="nav-item"><a class="nav-link {{ e == tab ? 'active' : '' }}" href="{{ core_url(adminPath ~ '/editor-options?editor=' ~ e) }}">
+            {{ lang('admin.editor.e.' ~ e) }}{% if e == active %} <span class="badge bg-green-lt ms-1">{{ lang('admin.editor.is_active') }}</span>{% endif %}</a></li>
+        {% endfor %}
+    </ul>
+
+    {% if tab != active %}
+    <form method="post" action="{{ core_url(adminPath ~ '/editor-options/activate') }}" class="mb-3">
+        {{ csrf|raw }}<input type="hidden" name="editor" value="{{ tab }}">
+        <button class="btn btn-outline-primary" type="submit">{{ lang('admin.editor.make_active') }}</button>
+    </form>
+    {% endif %}
+
+    <form method="post" action="{{ core_url(adminPath ~ '/editor-options/save') }}" id="ed-form">
+        {{ csrf|raw }}<input type="hidden" name="editor" value="{{ tab }}">
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">{{ lang('admin.editor.buttons') }}</h3></div>
+            <div class="card-body text-muted pb-0">{{ lang('admin.editor.hint') }}</div>
+            <ul class="list-group list-group-flush" id="ed-list">
+                {% for r in rows %}
+                <li class="list-group-item d-flex align-items-center gap-2" data-id="{{ r.id }}">
+                    <input type="hidden" name="order[]" value="{{ r.id }}">
+                    {% if r.id == 'sep' %}
+                    <input type="hidden" name="on[]" value="1">
+                    <span class="text-muted flex-fill">— {{ lang('admin.editor.separator') }} —</span>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-act="rm">{{ lang('admin.editor.remove') }}</button>
+                    {% else %}
+                    <label class="form-check m-0 flex-fill"><input type="checkbox" class="form-check-input" name="on[]" value="1"{{ r.on ? ' checked' : '' }}>
+                        <span class="form-check-label">{{ lang('admin.editor.f.' ~ r.id) }}</span>
+                        {% if r.id in custom %}<span class="badge bg-purple-lt ms-1">{{ lang('admin.editor.custom') }}</span>{% endif %}</label>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-act="up" aria-label="{{ lang('admin.editor.up')|e('html_attr') }}">↑</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-act="down" aria-label="{{ lang('admin.editor.down')|e('html_attr') }}">↓</button>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ lang('admin.editor.save') }}</button>
+        <button type="button" class="btn btn-outline-secondary" id="ed-add-sep">{{ lang('admin.editor.add_sep') }}</button>
+    </form>
+    <form method="post" action="{{ core_url(adminPath ~ '/editor-options/reset') }}" class="mt-3">
+        {{ csrf|raw }}<input type="hidden" name="editor" value="{{ tab }}">
+        <button class="btn btn-link text-danger p-0" type="submit">{{ lang('admin.editor.reset') }}</button>
+    </form>
+</div></div>
+<script>
+(function () {
+  var list = document.getElementById('ed-list');
+  /* Kapalı onay kutusu "on[]" göndermez → sıra ile eşleşmesi için her satıra açık indeks verilir. */
+  function reindex() {
+    list.querySelectorAll('li').forEach(function (li, i) {
+      li.querySelector('input[name^="order"]').name = 'order[' + i + ']';
+      var on = li.querySelector('input[name^="on"]'); if (on) on.name = 'on[' + i + ']';
+    });
+  }
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var li = b.closest('li');
+    if (b.dataset.act === 'up' && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+    if (b.dataset.act === 'down' && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+    if (b.dataset.act === 'rm') li.remove();
+  });
+  document.getElementById('ed-add-sep').onclick = function () {
+    var li = document.createElement('li');
+    li.className = 'list-group-item d-flex align-items-center gap-2';
+    li.innerHTML = '<input type="hidden" name="order[]" value="sep"><input type="hidden" name="on[]" value="1"><span class="text-muted flex-fill">— {{ lang('admin.editor.separator')|e('js') }} —</span>'
+      + '<button type="button" class="btn btn-sm btn-outline-danger" data-act="rm">{{ lang('admin.editor.remove')|e('js') }}</button>'
+      + '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="up">↑</button><button type="button" class="btn btn-sm btn-outline-secondary" data-act="down">↓</button>';
+    list.appendChild(li);
+  };
+  document.getElementById('ed-form').addEventListener('submit', reindex);
+})();
+</script>
+{% endblock %}

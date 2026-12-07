@@ -1,14 +1,14 @@
-﻿{% extends 'base.html.twig' %}
+{% extends 'base.html.twig' %}
 
 {% block content %}
 {% set topic = topic ?? null %}
 {% set post = post ?? null %}
 {% set error = error ?? '' %}
 {% if not topic or not post %}
-  <p class="p-4 text-gray-500">Konu veya mesaj bulunamadı.</p>
+  <p class="p-4 text-gray-500">{{ lang('post.single_post_not_found') }}</p>
 {% else %}
 <div class="mt-4 text-sm text-gray-600">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
+  <nav aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
     <ol class="flex items-center gap-2">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
       <li>›</li>
@@ -37,12 +37,12 @@
     <form action="{{ core_url('post/' ~ post_url_path(post) ~ '/edit') }}" method="post" class="space-y-6">
       {{ core_csrf_field('edit_post')|raw }}
       <div>
-        <label for="body" class="block text-sm font-medium text-gray-700 mb-1">Mesaj İçeriği</label>
+        <label for="body" class="block text-sm font-medium text-gray-700 mb-1">{{ lang('topic_create.body_label') }}</label>
         <textarea name="body" id="body" rows="12" data-editor data-secret-tooltip="{{ core__('editor.secret_tooltip')|e('html_attr') }}" data-secret-placeholder="{{ core__('editor.secret_placeholder')|e('html_attr') }}"{% if post_body_base64 is defined and post_body_base64 != '' %} data-initial-base64="{{ post_body_base64 }}"{% endif %} class="w-full border border-gray-300 rounded-md shadow-sm px-3 py-2" required placeholder="{{ core__('post.body_placeholder')|e('html_attr') }}"></textarea>
       </div>
       <div>
         <label for="edit_reason" class="block text-sm font-medium text-gray-700 mb-1">{{ core__('post.edit_reason_optional') }}</label>
-        <input type="text" name="edit_reason" id="edit_reason" maxlength="255" class="w-full border border-gray-300 rounded-md shadow-sm px-3 py-2" placeholder="Örn: Yazım hatası düzeltildi">
+        <input type="text" name="edit_reason" id="edit_reason" maxlength="255" class="w-full border border-gray-300 rounded-md shadow-sm px-3 py-2" placeholder="{{ lang('front.thread.edit_reason_placeholder')|e('html_attr') }}">
       </div>
       <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
         <a href="{{ topic_url(topic) }}" class="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50">{{ core__('common.cancel') }}</a>

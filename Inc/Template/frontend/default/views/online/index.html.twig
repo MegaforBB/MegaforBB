@@ -14,18 +14,22 @@
 {% set recordOnlineDate = online.record_online_date ?? null %}
 
 <div class="mt-4 text-sm text-gray-600">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-lg shadow-sm px-4 py-2.5">
+  <nav aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-lg shadow-sm px-4 py-2.5">
     <ol class="flex items-center gap-2">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
-      <li class="text-gray-400">›</li>
-      <li class="text-gray-700 font-medium">{{ core__('online.page_title') }}</li>
+      <li class="text-gray-600" aria-hidden="true">›</li>
+      <li class="text-gray-700 font-medium" aria-current="page">{{ core__('online.page_title') }}</li>
     </ol>
   </nav>
 </div>
 
+<h1 class="mt-4 text-xl font-semibold text-[#1a252f]">{{ core__('online.page_title') }}</h1>
+
 <p class="mt-4 text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-4 py-2">
-  {{ core__('online.list_note') }}
+  {{ core__(isAdmin|default(false) ? 'online.admin_list_note' : 'online.list_note') }}
 </p>
+
+{% include 'online/admin_member_details.html.twig' %}
 
 {# Üst özet — tek satır tablo benzeri veya grid #}
 <div class="mt-6 overflow-hidden bg-white border border-gray-200 rounded-lg shadow-sm">
@@ -85,11 +89,11 @@
           {% else %}
           {% for u in members %}
           {% set memberUrl = core_url('member/' ~ (u.username|e('url'))) %}
-          {% set avatarUrl = (u.avatar_path|default('')) != '' ? asset_url(u.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(u.username|default(''))|url_encode) ~ '&size=40&bold=true&background=1a252f&color=ffffff') %}
+          {% set avatarUrl = (u.avatar_path|default('')) != '' ? asset_url(u.avatar_path) : (avatar_fallback_url(u.username|default(''))) %}
           <tr class="border-t border-gray-100 hover:bg-gray-50">
-            <td class="py-2 px-3"><a href="{{ memberUrl }}"><img src="{{ core_e(avatarUrl) }}" alt="" class="w-8 h-8 rounded-full object-cover"></a></td>
+            <td class="py-2 px-3"><a href="{{ memberUrl }}" aria-label="{{ core_e(u.username|default('')) }}"><img src="{{ core_e(avatarUrl) }}" alt="" class="w-8 h-8 rounded-full object-cover"></a></td>
             <td class="py-2 px-3"><a href="{{ memberUrl }}" class="font-medium text-[#1a252f] hover:text-blue-600">{{ core_e(u.username|default('')) }}</a></td>
-            <td class="py-2 px-3"><a href="{{ memberUrl }}" class="text-gray-400 hover:text-blue-600"><i class="fa-solid fa-chevron-right text-xs"></i></a></td>
+            <td class="py-2 px-3"><a href="{{ memberUrl }}" class="text-gray-400 hover:text-blue-600" aria-label="{{ core_e(u.username|default('')) }}"><i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i></a></td>
           </tr>
           {% endfor %}
           {% endif %}

@@ -34,7 +34,7 @@ class AdminFileVerificationController extends AdminController
             $result = [
                 'success' => false,
                 'error' => 'manifest_not_found',
-                'message' => 'Bu sürüm için manifest yok. Önce aşağıdaki "GitHub manifestini senkronize et" butonunu kullanın.',
+                'message' => lang('admin.file_verification.msg_no_manifest_hint'),
                 'version' => $version,
                 'total' => 0,
                 'ok' => [],

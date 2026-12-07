@@ -210,15 +210,9 @@ class Application
             $locale = $this->resolveLocale();
             $this->translator->setLocale($locale);
 
+            // Yedek dil = site varsayılan dili (doğrulanmış); zincirin sonunda Translator ayrıca en/tr dener.
             $fallback = (string) $this->getSetting('default_locale', 'tr');
-            if ($fallback === '' || !preg_match('/^[a-z]{2,5}$/', $fallback)) {
-                $fallback = 'tr';
-            }
-            $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $fallback . '.php';
-            if (!is_file($langFile)) {
-                $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'lang' . DIRECTORY_SEPARATOR . $fallback . '.php';
-            }
-            if (!is_file($langFile)) {
+            if (!$this->translator->isSupported($fallback)) {
                 $fallback = 'tr';
             }
             $this->translator->setFallbackLocale($fallback);
@@ -226,7 +220,10 @@ class Application
         return $this->translator;
     }
 
-    /** Locale sırasıyla: Session → Cookie → Accept-Language → config. */
+    /**
+     * Locale sırası: Session → Kullanıcı profili → Cookie → site default_locale → Accept-Language → config.
+     * Her aday Translator::isSupported() beyaz listesine karşı doğrulanır (geçersiz çerez/oturum atlanır).
+     */
     protected function resolveLocale(): string
     {
         $session = null;
@@ -235,46 +232,52 @@ class Application
         } catch (\Throwable $e) {
             // Session henüz başlatılmamış olabilir
         }
+        $ok = fn ($l): bool => is_string($l) && $this->translator->isSupported($l);
 
-        if ($session && $session->has('locale')) {
+        if ($session && $session->has('locale') && $ok((string) $session->get('locale'))) {
             return (string) $session->get('locale');
         }
 
         try {
             $user = $this->auth()->user();
-            if ($user && !empty($user->locale) && in_array($user->locale, ['tr', 'en'], true)) {
+            if ($user && !empty($user->locale) && $ok((string) $user->locale)) {
                 if ($session) {
                     $session->set('locale', $user->locale);
                 }
-                return $user->locale;
+                return (string) $user->locale;
             }
         } catch (\Throwable $e) {
             // Auth/DB henüz hazır olmayabilir
         }
 
-        if (isset($_COOKIE['locale']) && $_COOKIE['locale'] !== '') {
+        if (isset($_COOKIE['locale']) && $ok((string) $_COOKIE['locale'])) {
             return (string) $_COOKIE['locale'];
         }
 
-        if (isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
-            $browserLocale = substr($_SERVER['HTTP_ACCEPT_LANGUAGE'], 0, 2);
-            $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $browserLocale . '.php';
-            if (!is_file($langFile)) {
-                $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'lang' . DIRECTORY_SEPARATOR . $browserLocale . '.php';
-            }
-            if (is_file($langFile)) {
-                return $browserLocale;
-            }
+        $dbLocale = (string) $this->getSetting('default_locale', '');
+        if ($ok($dbLocale)) {
+            return $dbLocale;
         }
 
-        $dbLocale = (string) $this->getSetting('default_locale', '');
-        if ($dbLocale !== '' && preg_match('/^[a-z]{2,5}$/', $dbLocale)) {
-            $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $dbLocale . '.php';
-            if (!is_file($langFile)) {
-                $langFile = $this->getBasePath() . DIRECTORY_SEPARATOR . 'lang' . DIRECTORY_SEPARATOR . $dbLocale . '.php';
+        // default_locale boş/geçersizse tarayıcı dili (q değerine göre sıralı; pt-BR -> pt)
+        $header = (string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+        if ($header !== '') {
+            $cands = [];
+            foreach (explode(',', $header) as $i => $part) {
+                $bits = explode(';', trim($part));
+                $q = 1.0;
+                foreach (array_slice($bits, 1) as $p) {
+                    if (preg_match('/^\s*q\s*=\s*([0-9.]+)/', $p, $m)) {
+                        $q = (float) $m[1];
+                    }
+                }
+                $cands[] = [strtolower(substr($bits[0], 0, 2)), $q, $i];
             }
-            if (is_file($langFile)) {
-                return $dbLocale;
+            usort($cands, fn ($x, $y) => $y[1] <=> $x[1] ?: $x[2] <=> $y[2]);
+            foreach ($cands as [$code]) {
+                if ($ok($code)) {
+                    return $code;
+                }
             }
         }
         return core_config('app.locale', 'tr');
@@ -285,9 +288,43 @@ class Application
     {
         if ($key === null) {
             self::$settingsCache = [];
+            self::$settingsPreloaded = false;
+            self::$settingsDirty = [];
         } else {
             unset(self::$settingsCache[$key]);
+            self::$settingsDirty[$key] = true;
         }
+    }
+
+    protected static bool $settingsPreloaded = false;
+    /** @var array<string,bool> */
+    protected static array $settingsDirty = [];
+
+    /**
+     * İlk ayar okumasında tüm settings tablosunu TEK sorguda yükle (önceden her anahtar için ayrı SELECT atılıyordu).
+     * Tabloda olmayan anahtar varsayılan döner; clearSettingCache($key) ile geçersiz kılınanlar tekrar DB'den okunur.
+     */
+    private function preloadSettings(): void
+    {
+        if (self::$settingsPreloaded) {
+            return;
+        }
+        self::$settingsPreloaded = true;
+        try {
+            foreach (\Illuminate\Database\Capsule\Manager::table('settings')->get(['key', 'value']) as $r) {
+                if (!array_key_exists($r->key, self::$settingsCache)) {
+                    self::$settingsCache[$r->key] = $r->value;
+                }
+            }
+        } catch (\Throwable $e) {
+            self::$settingsPreloaded = false;
+        }
+    }
+
+    private function settingNeedsQuery(string $key): bool
+    {
+        $this->preloadSettings();
+        return !self::$settingsPreloaded || isset(self::$settingsDirty[$key]);
     }
 
     /** Veritabanı settings tablosundan key ile değer oku (performans/cache için). Saldırı modu açıksa güvenlik ayarları preset ile override edilir. */
@@ -295,7 +332,9 @@ class Application
     {
         if (!array_key_exists($key, self::$settingsCache)) {
             try {
-                if (class_exists(\App\Models\Setting::class)) {
+                if (!$this->settingNeedsQuery($key)) {
+                    self::$settingsCache[$key] = $default;
+                } elseif (class_exists(\App\Models\Setting::class)) {
                     self::$settingsCache[$key] = \App\Models\Setting::getValue($key, $default);
                 } else {
                     self::$settingsCache[$key] = $default;
@@ -320,7 +359,9 @@ class Application
     {
         if (!array_key_exists($key, self::$settingsCache)) {
             try {
-                if (class_exists(\App\Models\Setting::class)) {
+                if (!$this->settingNeedsQuery($key)) {
+                    self::$settingsCache[$key] = $default;
+                } elseif (class_exists(\App\Models\Setting::class)) {
                     self::$settingsCache[$key] = \App\Models\Setting::getValue($key, $default);
                 } else {
                     self::$settingsCache[$key] = $default;
@@ -464,8 +505,13 @@ class Application
             }
         }
 
+        // Statik varlık rotaları (tema/editör/yükleme dosyaları): istek başına DB yazmalarını atla.
+        if (is_string($handler) && preg_match('/^(ThemeAsset|CkeditorAsset|ToastUIAsset|TinyMCEAsset|UploadsServe)Controller@/', $handler)) {
+            $isStaticAsset = true;
+        }
+
         $user = $this->auth()->user();
-        if (class_exists(\App\Services\AnalyticsLogger::class)) {
+        if (empty($isStaticAsset) && class_exists(\App\Services\AnalyticsLogger::class)) {
             $uri = $_SERVER['REQUEST_URI'] ?? '';
             $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
             $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
@@ -475,8 +521,19 @@ class Application
         }
 
         // Giriş yapmış kullanıcı: güvenlik loglarında IP→kullanıcı eşlemesi için son IP (her istekte)
-        if ($user && isset($user->id)) {
-            \App\Models\User::where('id', (int) $user->id)->update(['last_ip' => $ip]);
+        if (empty($isStaticAsset) && $user && isset($user->id)) {
+            \App\Services\AnalyticsLogger::recordOnlineMemberActivity(
+                $this->cache(),
+                (int) $user->id,
+                $ip,
+                (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+                (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
+                (string) $handler
+            );
+            if (($user->last_ip ?? null) !== $ip) { // IP değişmediyse gereksiz UPDATE atma
+                \App\Models\User::where('id', (int) $user->id)->update(['last_ip' => $ip]);
+            }
             $threshold = date('Y-m-d H:i:s', strtotime('-2 minutes'));
             \App\Models\User::where('id', (int) $user->id)
                 ->where(function ($q) use ($threshold) {

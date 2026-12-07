@@ -2,19 +2,19 @@
   <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">İkon Seçici</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+        <h5 class="modal-title">{{ core_e(admin__('icon_modal.title')) }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ core_e(admin__('icon_modal.close')) }}"></button>
       </div>
       <div class="modal-body">
         <div class="mb-3">
-          <input type="text" id="icon-search-input" class="form-control" placeholder="İkon ara...">
+          <input type="text" id="icon-search-input" class="form-control" placeholder="{{ core_e(admin__('icon_modal.search_ph')) }}">
         </div>
         <div class="row g-2 overflow-auto" id="icon-list-container" style="max-height: 400px;">
           <!-- Icons will be populated by JS -->
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn me-auto" data-bs-dismiss="modal">İptal</button>
+        <button type="button" class="btn me-auto" data-bs-dismiss="modal">{{ core_e(admin__('common.cancel')) }}</button>
       </div>
     </div>
   </div>

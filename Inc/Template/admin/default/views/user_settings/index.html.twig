@@ -1,13 +1,14 @@
 {% extends 'base.html.twig' %}
 {% set adminPath = adminPath ?? env('ADMIN_PATH', 'admin') %}
 {% set s = settings ?? [] %}
+{% set tab = activeTab ?? 'registration' %}
 {% block content %}
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
             <div class="col">
                 <div class="page-pretitle">
-                    <a href="{{ core_url(adminPath ~ '/system-settings') }}">{{ core_e(lang('admin.common.settings')) }}</a>
+                    <a href="{{ core_url(adminPath ~ '/options') }}">{{ core_e(lang('admin.common.settings')) }}</a>
                 </div>
                 <h2 class="page-title">{{ core_e(pageTitle ?? lang('admin.user_settings.page_title')) }}</h2>
             </div>
@@ -32,7 +33,9 @@
 
         <form action="{{ core_url(adminPath ~ '/user-settings/update') }}" method="post">
             {{ core_csrf_field('admin_user_settings')|raw }}
+            <input type="hidden" name="_tab" value="{{ tab }}">
             <div class="row row-cards">
+                {% if tab == 'registration' %}
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
@@ -108,39 +111,41 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if tab == 'postbit' %}
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <h3 class="card-title"><i class="ti ti-id me-2"></i>Postbit Yönetimi</h3>
+                            <h3 class="card-title"><i class="ti ti-id me-2"></i>{{ lang('admin.user_settings.postbit_title')|e }}</h3>
                         </div>
                         <div class="card-body">
                             <ul class="nav nav-tabs" data-bs-toggle="tabs">
-                                <li class="nav-item"><a href="#tab-postbit-simple" class="nav-link active" data-bs-toggle="tab">Temel</a></li>
-                                <li class="nav-item"><a href="#tab-postbit-advanced" class="nav-link" data-bs-toggle="tab">Gelişmiş (Twig)</a></li>
+                                <li class="nav-item"><a href="#tab-postbit-simple" class="nav-link active" data-bs-toggle="tab">{{ lang('admin.user_settings.postbit_tab_basic')|e }}</a></li>
+                                <li class="nav-item"><a href="#tab-postbit-advanced" class="nav-link" data-bs-toggle="tab">{{ lang('admin.user_settings.postbit_tab_advanced')|e }}</a></li>
                             </ul>
                             <div class="tab-content mt-3">
                                 <div class="tab-pane active show" id="tab-postbit-simple">
                                     <div class="mb-3">
-                                        <label class="form-label">Vurgu rengi</label>
+                                        <label class="form-label">{{ lang('admin.user_settings.postbit_accent')|e }}</label>
                                         <input type="color" name="postbit_simple_accent_color" class="form-control form-control-color" value="{{ (s.postbit_simple_accent_color ?? '#1a252f')|e('html_attr') }}">
-                                        <div class="form-text">Kartın ana vurgu/başlık rengi için kullanılır.</div>
+                                        <div class="form-text">{{ lang('admin.user_settings.postbit_accent_hint')|e }}</div>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label">Postbit yerleşimi</label>
+                                        <label class="form-label">{{ lang('admin.user_settings.postbit_layout')|e }}</label>
                                         <select name="postbit_simple_layout" class="form-select">
-                                            <option value="left" {{ (s.postbit_simple_layout ?? 'left') == 'left' ? 'selected' : '' }}>Sol panel (klasik)</option>
-                                            <option value="top" {{ (s.postbit_simple_layout ?? 'left') == 'top' ? 'selected' : '' }}>Üst panel (profil solda, bilgiler sağda)</option>
+                                            <option value="left" {{ (s.postbit_simple_layout ?? 'left') == 'left' ? 'selected' : '' }}>{{ lang('admin.user_settings.postbit_layout_left')|e }}</option>
+                                            <option value="top" {{ (s.postbit_simple_layout ?? 'left') == 'top' ? 'selected' : '' }}>{{ lang('admin.user_settings.postbit_layout_top')|e }}</option>
                                         </select>
                                     </div>
                                     <div class="mb-3 postbit-top-layout-config" style="{{ (s.postbit_simple_layout ?? 'left') == 'top' ? '' : 'display:none;' }}">
-                                        <label class="form-label">Üst panel yerleşimi (dinamik)</label>
+                                        <label class="form-label">{{ lang('admin.user_settings.postbit_top_dynamic')|e }}</label>
                                         <div class="row g-3">
                                             <div class="col-md-5">
-                                                <label class="form-label">Solda görünecekler</label>
+                                                <label class="form-label">{{ lang('admin.user_settings.postbit_left_items')|e }}</label>
                                                 <select id="postbit-top-left-list" class="form-select" multiple size="10"></select>
                                                 <div class="d-flex gap-2 mt-2">
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-left-up">Yukarı</button>
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-left-down">Aşağı</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-left-up">{{ lang('admin.user_settings.postbit_up')|e }}</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-left-down">{{ lang('admin.user_settings.postbit_down')|e }}</button>
                                                 </div>
                                             </div>
                                             <div class="col-md-2 d-flex flex-column justify-content-center gap-2">
@@ -148,31 +153,31 @@
                                                 <button type="button" class="btn btn-outline-primary" id="postbit-move-left">&rarr;</button>
                                             </div>
                                             <div class="col-md-5">
-                                                <label class="form-label">Sağda görünecekler</label>
+                                                <label class="form-label">{{ lang('admin.user_settings.postbit_right_items')|e }}</label>
                                                 <select id="postbit-top-right-list" class="form-select" multiple size="10"></select>
                                                 <div class="d-flex gap-2 mt-2">
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-right-up">Yukarı</button>
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-right-down">Aşağı</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-right-up">{{ lang('admin.user_settings.postbit_up')|e }}</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="postbit-right-down">{{ lang('admin.user_settings.postbit_down')|e }}</button>
                                                 </div>
                                             </div>
                                         </div>
                                         <input type="hidden" name="postbit_top_left_items" id="postbit-top-left-items-input" value='{{ (s.postbit_top_left_items ?? ["profile"])|json_encode|e("html_attr") }}'>
                                         <input type="hidden" name="postbit_top_right_items" id="postbit-top-right-items-input" value='{{ (s.postbit_top_right_items ?? ["post_count","like_count","reputation","reward_points","warning_points","joined_date","location"])|json_encode|e("html_attr") }}'>
-                                        <div class="form-text">Her alanı tek tek sağ/sola taşıyabilir, sırasını yukarı-aşağı değiştirebilirsiniz. Sadece üst panelde kullanılır.</div>
+                                        <div class="form-text">{{ lang('admin.user_settings.postbit_top_hint')|e }}</div>
                                     </div>
                                     {% set postbitFieldLabels = {
-                                        'custom_title': 'Özel unvan',
-                                        'role_badge': 'Rol rozeti',
-                                        'post_count': 'Mesaj sayısı',
-                                        'like_count': 'Beğeni sayısı',
-                                        'reputation': 'İtibar (rep)',
-                                        'reward_points': 'Ödül puanı',
-                                        'warning_points': 'Uyarı puanı',
-                                        'joined_date': 'Katılım tarihi',
-                                        'location': 'Konum',
-                                        'custom_fields': 'Özel profil alanları'
+                                        'custom_title': lang('admin.user_settings.pf_custom_title'),
+                                        'role_badge': lang('admin.user_settings.pf_role_badge'),
+                                        'post_count': lang('admin.user_settings.pf_post_count'),
+                                        'like_count': lang('admin.user_settings.pf_like_count'),
+                                        'reputation': lang('admin.user_settings.pf_reputation'),
+                                        'reward_points': lang('admin.user_settings.pf_reward_points'),
+                                        'warning_points': lang('admin.user_settings.pf_warning_points'),
+                                        'joined_date': lang('admin.user_settings.pf_joined_date'),
+                                        'location': lang('admin.user_settings.pf_location'),
+                                        'custom_fields': lang('admin.user_settings.pf_custom_fields')
                                     } %}
-                                    <label class="form-label mb-2">Gösterilecek alanlar</label>
+                                    <label class="form-label mb-2">{{ lang('admin.user_settings.postbit_fields')|e }}</label>
                                     <div class="row g-2">
                                         {% for fieldKey in postbitAllowedFields %}
                                         <div class="col-md-4 col-sm-6">
@@ -184,9 +189,9 @@
                                         {% endfor %}
                                     </div>
                                     <hr class="my-3">
-                                    <label class="form-label mb-2">Postbit'te gösterilecek kullanıcı özel alanları</label>
+                                    <label class="form-label mb-2">{{ lang('admin.user_settings.postbit_cf_title')|e }}</label>
                                     {% if (postbitCustomFieldDefs ?? []) is empty %}
-                                    <div class="text-muted small">Henüz kullanıcı özel alanı yok. Önce Kullanıcılar &gt; Özel Alanlar bölümünden alan ekleyin.</div>
+                                    <div class="text-muted small">{{ lang('admin.user_settings.postbit_cf_none')|e }}</div>
                                     {% else %}
                                     <div class="row g-2">
                                         {% for cf in postbitCustomFieldDefs %}
@@ -200,10 +205,10 @@
                                     </div>
                                     {% endif %}
                                     <div class="mt-3">
-                                        <label class="form-label">Postbit detayları için özel CSS</label>
+                                        <label class="form-label">{{ lang('admin.user_settings.postbit_css')|e }}</label>
                                         <textarea class="form-control font-monospace" name="postbit_simple_custom_css" rows="8" placeholder=".postbit-meta-row { ... }">{{ s.postbit_simple_custom_css ?? '' }}</textarea>
                                         <div class="form-text">
-                                            Kullanılabilir classlar: <code>.postbit-meta-row</code>, <code>.postbit-meta-reputation</code>, <code>.postbit-meta-reward</code>, <code>.postbit-meta-warning</code>, <code>.postbit-meta-joined</code>, <code>.postbit-meta-location</code>.
+                                            {{ lang('admin.user_settings.postbit_css_classes')|e }} <code>.postbit-meta-row</code>, <code>.postbit-meta-reputation</code>, <code>.postbit-meta-reward</code>, <code>.postbit-meta-warning</code>, <code>.postbit-meta-joined</code>, <code>.postbit-meta-location</code>.
                                         </div>
                                     </div>
                                 </div>
@@ -212,24 +217,25 @@
                                         <input type="hidden" name="postbit_advanced_enabled" value="0">
                                         <label class="form-check form-switch">
                                             <input type="checkbox" name="postbit_advanced_enabled" value="1" class="form-check-input" {{ s.postbit_advanced_enabled ? 'checked' : '' }}>
-                                            <span class="form-check-label">Özel Twig şablonunu etkinleştir</span>
+                                            <span class="form-check-label">{{ lang('admin.user_settings.postbit_adv_enable')|e }}</span>
                                         </label>
-                                        <div class="form-text">Açıldığında, aşağıdaki Twig içeriği postbit kısmi şablonu yerine çalışır.</div>
+                                        <div class="form-text">{{ lang('admin.user_settings.postbit_adv_enable_hint')|e }}</div>
                                     </div>
                                     <div class="mb-0">
-                                        <label class="form-label">Postbit Twig şablonu</label>
+                                        <label class="form-label">{{ lang('admin.user_settings.postbit_adv_title')|e }}</label>
                                         <textarea class="form-control font-monospace" name="postbit_advanced_template" rows="14" placeholder="<article>...</article>">{{ s.postbit_advanced_template ?? '' }}</textarea>
-                                        <div class="form-text">Kullanılabilir değişkenler: <code>p</code>, <code>topic</code>, <code>user</code> ve mevcut görünüm bağlamı. Hook örneği: <code>{{ "{{ hook('postbit.custom', { post: p, topic: topic })|raw }}" }}</code>. Hata durumunda varsayılan postbit devam eder.</div>
+                                        <div class="form-text">{{ lang('admin.user_settings.postbit_adv_vars')|e }} <code>p</code>, <code>topic</code>, <code>user</code> {{ lang('admin.user_settings.postbit_adv_and_ctx')|e }} <code>{{ "{{ hook('postbit.custom', { post: p, topic: topic })|raw }}" }}</code>. {{ lang('admin.user_settings.postbit_adv_fallback')|e }}</div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
+                {% endif %}
             </div>
             <div class="mt-3">
                 <button type="submit" class="btn btn-primary">{{ core_e(lang('admin.common.save')) }}</button>
-                <a href="{{ core_url(adminPath ~ '/system-settings') }}" class="btn btn-link link-secondary">{{ core_e(lang('admin.common.cancel')) }}</a>
+                <a href="{{ core_url(adminPath ~ '/options') }}" class="btn btn-link link-secondary">{{ core_e(lang('admin.common.cancel')) }}</a>
             </div>
         </form>
     </div>
@@ -243,7 +249,7 @@
   const leftHidden = document.getElementById('postbit-top-left-items-input');
   const rightHidden = document.getElementById('postbit-top-right-items-input');
   if (!leftSelect || !rightSelect || !leftHidden || !rightHidden) return;
-  const available = {{ (postbitTopLayoutAvailableItems ?? [])|json_encode|raw }};
+  const available = {{ (postbitTopLayoutAvailableItems ?? [])|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
   const labelMap = {};
   available.forEach((it) => { labelMap[it.key] = it.label; });
   const parseList = (v) => {

@@ -43,6 +43,27 @@
 <div class="page-body">
     <div class="container-xl">
 
+        {% if pendingTasks is defined %}
+        <section class="card mb-3" aria-labelledby="dash-pending-h">
+            <div class="card-header"><h3 class="card-title" id="dash-pending-h"><i class="ti ti-bell-ringing me-2" aria-hidden="true"></i>{{ core_e(lang('admin.acp.pending_title')) }}</h3></div>
+            <div class="card-body p-2">
+                {% set pendingRows = pendingTasks|filter(t => (t.count ?? 0) > 0) %}
+                {% if pendingRows is empty %}
+                <p class="text-secondary mb-0 px-2 py-1">{{ core_e(lang('admin.acp.pending_empty')) }}</p>
+                {% else %}
+                <ul class="list-unstyled mb-0">
+                    {% for t in pendingRows %}
+                    <li><a class="dash-pending" href="{{ t.url }}">
+                        <span class="badge bg-{{ (t.tone ?? '') in ['danger','warning','info','success'] ? t.tone : 'secondary' }}-lt dash-pending-count">{{ t.count }}</span>
+                        <span>{{ core_e(t.label) }}</span>
+                    </a></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
         <div class="row row-deck row-cards mb-3">
             <div class="col-sm-6 col-lg-3">
                 <div class="card">
@@ -141,11 +162,11 @@
                         <table class="table table-vcenter card-table">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.dashboard.table_topic') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_forum') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_author') }}</th>
-                                    <th class="text-center">{{ lang('admin.dashboard.table_replies') }}</th>
-                                    <th class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_topic') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_forum') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_author') }}</th>
+                                    <th scope="col" class="text-center">{{ lang('admin.dashboard.table_replies') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -219,9 +240,9 @@
                         <table class="table table-vcenter card-table table-sm">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.dashboard.table_topic') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_author') }}</th>
-                                    <th class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_topic') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_author') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -259,9 +280,9 @@
                         <table class="table table-vcenter card-table table-sm">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.dashboard.table_topic') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_section') }}</th>
-                                    <th class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_topic') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_section') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -299,10 +320,10 @@
                         <table class="table table-vcenter card-table table-sm">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.dashboard.table_topic') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_author') }}</th>
-                                    <th class="d-none d-md-table-cell">{{ lang('admin.dashboard.table_preview') }}</th>
-                                    <th class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_topic') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_author') }}</th>
+                                    <th scope="col" class="d-none d-md-table-cell">{{ lang('admin.dashboard.table_preview') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.dashboard.table_date') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -370,10 +391,10 @@
                     <div class="card-body p-2">
                         <a href="{{ core_url(adminPath ~ '/users/create') }}" class="dash-quick-item"><i class="ti ti-user-plus"></i><span>{{ lang('admin.dashboard.add_user') }}</span></a>
                         <a href="{{ core_url(adminPath ~ '/forums') }}" class="dash-quick-item"><i class="ti ti-folders"></i><span>{{ lang('admin.dashboard.forum_management') }}</span></a>
-                        <a href="{{ core_url(adminPath ~ '/system-settings') }}" class="dash-quick-item"><i class="ti ti-settings"></i><span>{{ lang('admin.dashboard.system_settings') }}</span></a>
+                        <a href="{{ core_url(adminPath ~ '/options') }}" class="dash-quick-item"><i class="ti ti-settings"></i><span>{{ lang('admin.acp.options_link') }}</span></a>
                         <a href="{{ core_url(adminPath ~ '/analytics') }}" class="dash-quick-item"><i class="ti ti-chart-line"></i><span>{{ lang('admin.dashboard.live_traffic_link') }}</span></a>
                         <a href="{{ core_url(adminPath ~ '/security/log') }}" class="dash-quick-item"><i class="ti ti-shield-check"></i><span>{{ lang('admin.dashboard.security_log') }}</span></a>
-                        <a href="{{ core_url(adminPath ~ '/performance') }}" class="dash-quick-item"><i class="ti ti-rocket"></i><span>{{ lang('admin.dashboard.cache_performance') }}</span></a>
+                        <a href="{{ core_url(adminPath ~ '/options/performance') }}" class="dash-quick-item"><i class="ti ti-rocket"></i><span>{{ lang('admin.acp.performance_link') }}</span></a>
                         <a href="{{ core_url(adminPath ~ '/roles') }}" class="dash-quick-item"><i class="ti ti-users-group"></i><span>{{ lang('admin.dashboard.groups_roles') }}</span></a>
                     </div>
                 </div>
@@ -392,11 +413,11 @@
                         <table class="table table-vcenter card-table">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.dashboard.table_user') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_email') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_role') }}</th>
-                                    <th>{{ lang('admin.dashboard.table_status') }}</th>
-                                    <th class="text-end">{{ lang('admin.dashboard.table_registered') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_user') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_email') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_role') }}</th>
+                                    <th scope="col">{{ lang('admin.dashboard.table_status') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.dashboard.table_registered') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -404,7 +425,7 @@
                                 <tr>
                                     <td>
                                         <div class="d-flex align-items-center">
-                                            <span class="avatar avatar-sm me-2 rounded-circle" style="background-image: url({{ u.avatar_path ? asset_url(u.avatar_path) : 'https://ui-avatars.com/api/?name=' ~ (avatar_display_name(u.username)|url_encode) ~ '&background=206bc4&color=fff&size=64' }})"></span>
+                                            {% if u.avatar_path %}<span class="avatar avatar-sm me-2 rounded-circle" aria-hidden="true" style="background-image: url({{ asset_url(u.avatar_path) }})"></span>{% else %}<span class="avatar avatar-sm me-2 rounded-circle adm-avatar-letter adm-av-{{ ((u.username ?? '')|length) % 6 }}" aria-hidden="true">{{ core_e(avatar_display_name(u.username ?? null)|replace({' ': ''})) }}</span>{% endif %}
                                             <div class="fw-medium">{{ core_e(u.username ?? '—') }}</div>
                                         </div>
                                     </td>

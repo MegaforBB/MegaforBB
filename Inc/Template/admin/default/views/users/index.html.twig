@@ -22,6 +22,7 @@
 
 <div class="page-body">
     <div class="container-xl">
+        {% include "users/_filter.html.twig" %}
         <form action="{{ core_url(adminPath ~ '/users/bulk') }}" method="post">
             {{ core_csrf_field()|raw }}
             <div class="card">
@@ -34,21 +35,22 @@
                             <option value="export">{{ core_e(admin__('users.bulk_export')) }}</option>
                             <option value="delete">{{ core_e(admin__('users.bulk_delete')) }}</option>
                         </select>
-                        <button type="submit" class="btn btn-sm btn-outline-secondary" onclick="return confirm('{{ core_e(admin__('users.bulk_action_confirm')) }}')">{{ core_e(admin__('common.apply')) }}</button>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" data-confirm="{{ admin__('users.bulk_action_confirm')|e('html_attr') }}" data-confirm-type="danger" data-confirm-field="action" data-confirm-values="ban,delete" data-confirm-count=".user-chk:checked">{{ core_e(admin__('common.apply')) }}</button>
+                        <button type="button" id="mergeBtn" class="btn btn-sm btn-outline-primary ms-2" data-url="{{ core_url(adminPath ~ '/users/merge') }}" disabled title="{{ core_e(admin__('user_merge.select_two')) }}">{{ core_e(admin__('user_merge.button')) }}</button>
                     </div>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-vcenter card-table table-striped">
                         <thead>
                             <tr>
-                                <th class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" aria-label="{{ core_e(admin__('common.select_all')) }}" id="selectAll"></th>
-                                <th>ID</th>
-                                <th>{{ core_e(admin__('users.username')) }}</th>
-                                <th>{{ core_e(admin__('users.email')) }}</th>
-                                <th>{{ core_e(admin__('users.role')) }}</th>
-                                <th>{{ core_e(admin__('users.status')) }}</th>
-                                <th>{{ core_e(admin__('users.registered_at')) }}</th>
-                                <th class="w-1">{{ core_e(admin__('common.actions')) }}</th>
+                                <th scope="col" class="w-1"><input class="form-check-input m-0 align-middle" type="checkbox" aria-label="{{ core_e(admin__('common.select_all')) }}" id="selectAll"></th>
+                                <th scope="col">ID</th>
+                                <th scope="col">{{ core_e(admin__('users.username')) }}</th>
+                                <th scope="col">{{ core_e(admin__('users.email')) }}</th>
+                                <th scope="col">{{ core_e(admin__('users.role')) }}</th>
+                                <th scope="col">{{ core_e(admin__('users.status')) }}</th>
+                                <th scope="col">{{ core_e(admin__('users.registered_at')) }}</th>
+                                <th scope="col" class="w-1">{{ core_e(admin__('common.actions')) }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -57,11 +59,11 @@
                             {% else %}
                             {% for u in users %}
                             <tr>
-                                <td><input class="form-check-input m-0 align-middle user-chk" type="checkbox" name="user_ids[]" value="{{ u.id }}" aria-label="{{ core_e(admin__('common.select_row')) }}"></td>
+                                <td><input class="form-check-input m-0 align-middle user-chk" type="checkbox" name="user_ids[]" value="{{ u.id }}" aria-label="{{ core_e(lang('admin.a11y.select_row_for', {name: u.username})) }}"></td>
                                 <td class="text-muted">{{ u.id }}</td>
                                 <td class="font-weight-bold">
                                     <div class="d-flex py-1 align-items-center">
-                                        <span class="avatar me-2" style="background-image: url(https://ui-avatars.com/api/?name={{ avatar_display_name(u.username)|url_encode }}&background=random)"></span>
+                                        <span class="avatar me-2 adm-avatar-letter adm-av-{{ (u.username|length) % 6 }}" aria-hidden="true">{{ core_e(avatar_display_name(u.username)|replace({' ': ''})) }}</span>
                                         <div class="flex-fill"><div class="font-weight-medium">{{ core_e(u.username) }}</div></div>
                                     </div>
                                 </td>
@@ -69,21 +71,18 @@
                                 <td>
                                     {% if u.role %}
                                     <span class="badge" style="background-color: {{ core_e(u.role.color ?? '#6c757d') }};">{{ core_e(u.role.name) }}</span>
-                                    {% else %}<span class="badge bg-secondary">Bilinmiyor</span>{% endif %}
+                                    {% else %}<span class="badge bg-secondary">{{ lang('admin.common.unknown')|e }}</span>{% endif %}
                                 </td>
                                 <td>
                                     {% if u.is_banned %}<span class="badge bg-danger">{{ core_e(admin__('users.banned')) }}</span>
-                                    {% else %}<span class="badge bg-success">Aktif</span>{% endif %}
+                                    {% else %}<span class="badge bg-success">{{ lang('admin.common.active')|e }}</span>{% endif %}
                                 </td>
                                 <td class="text-muted">{{ u.created_at ? u.created_at|date('d/m/Y') : '—' }}</td>
                                 <td>
                                     <div class="btn-list flex-nowrap">
                                         <a href="{{ core_url(adminPath ~ '/users/edit/' ~ u.id) }}" class="btn btn-sm btn-white">{{ core_e(admin__('common.edit')) }}</a>
                                         {% if user.id != u.id %}
-                                        <form action="{{ core_url(adminPath ~ '/users/delete/' ~ u.id) }}" method="post" onsubmit="return confirm('{{ core_e(admin__('common.are_you_sure')) }}');" style="display:inline;">
-                                            {{ core_csrf_field()|raw }}
-                                            <button type="submit" class="btn btn-sm btn-danger">{{ core_e(admin__('common.delete')) }}</button>
-                                        </form>
+                                        <button type="submit" form="user-del-{{ u.id }}" class="btn btn-sm btn-danger" data-confirm="{{ lang('admin.users.delete_confirm_named', {name: u.username})|e('html_attr') }}" data-confirm-type="danger" aria-label="{{ core_e(admin__('common.delete')) }}: {{ core_e(u.username) }}">{{ core_e(admin__('common.delete')) }}</button>
                                         {% endif %}
                                     </div>
                                 </td>
@@ -95,11 +94,23 @@
                 </div>
             </div>
         </form>
+        {% include "users/_pager.html.twig" %}
+        {# Silme formları toplu formun DIŞINDA (iç içe form geçersiz HTML'dir); düğmeler form="" ile bağlanır #}
+        {% for u in users %}{% if user.id != u.id %}
+        <form id="user-del-{{ u.id }}" action="{{ core_url(adminPath ~ '/users/delete/' ~ u.id) }}" method="post" hidden>{{ core_csrf_field()|raw }}</form>
+        {% endif %}{% endfor %}
     </div>
 </div>
 <script>
 document.getElementById('selectAll') && document.getElementById('selectAll').addEventListener('change', function() {
     document.querySelectorAll('.user-chk').forEach(function(chk) { chk.checked = this.checked; }.bind(this));
 });
+document.addEventListener('change', function(e) {
+    if (!e.target.classList || !(e.target.classList.contains('user-chk') || e.target.id === 'selectAll')) return;
+    var c = document.querySelectorAll('.user-chk:checked'), b = document.getElementById('mergeBtn');
+    b.disabled = c.length !== 2;
+    if (c.length === 2) b.dataset.q = '?a=' + c[0].value + '&b=' + c[1].value;
+});
+document.getElementById('mergeBtn').addEventListener('click', function() { if (this.dataset.q) location.href = this.dataset.url + this.dataset.q; });
 </script>
 {% endblock %}

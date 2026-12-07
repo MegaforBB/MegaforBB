@@ -1,0 +1,40 @@
+<?php
+
+/** 1.3.1 admin panel: accessibility, confirm modal, mobile menu keys. */
+return [
+    'admin.a11y.skip_to_content' => 'Skip to content',
+    'admin.a11y.main_nav'        => 'Main menu',
+    'admin.a11y.sub_nav'         => 'Submenu',
+    'admin.a11y.mobile_nav'      => 'Mobile navigation',
+    'admin.a11y.close_menu'      => 'Close menu',
+    'admin.a11y.user_menu'       => 'User menu',
+    'admin.a11y.quick_actions'   => 'Quick actions',
+    'admin.a11y.menu_group'      => 'Menu groups',
+    'admin.a11y.search_results'  => 'Search results',
+    'admin.a11y.search_count'    => ':count results found',
+    'admin.a11y.select_row_for'  => 'Select row for :name',
+    'admin.a11y.avatar_of'       => 'Avatar of :name',
+
+    'admin.confirm.title_warning' => 'Confirmation required',
+    'admin.confirm.title_danger'  => 'Confirm this action',
+    'admin.confirm.title_typed'   => 'Irreversible action',
+    'admin.confirm.btn_confirm'   => 'Confirm',
+    'admin.confirm.btn_delete'    => 'Yes, continue',
+    'admin.confirm.btn_cancel'    => 'Cancel',
+    'admin.confirm.type_prompt'   => 'Type :word to confirm.',
+    'admin.confirm.type_label'    => 'Confirmation word',
+    'admin.confirm.word_delete'   => 'DELETE',
+    'admin.confirm.word_reset'    => 'RESET',
+    'admin.confirm.irreversible'  => 'This action cannot be undone.',
+    'admin.confirm.plugin_disable' => 'This plugin will be disabled. Features and pages that depend on it may stop working. Continue?',
+    'admin.confirm.attack_on'     => 'Attack mode will be ENABLED. This changes the security posture of the site for all visitors. Continue?',
+    'admin.confirm.attack_off'    => 'Attack mode will be DISABLED. The extra protective restrictions will be lifted. Continue?',
+    'admin.confirm.bulk_selected' => 'Action to apply to the selected records',
+    'admin.confirm.bulk_topics_delete' => 'A bulk action will be applied to the selected topics. Continue?',
+    'admin.confirm.bulk_none'     => 'No records selected.',
+
+    'admin.sys_settings.storage_sync_confirm' => 'Files in the old upload directory will be moved to the current directory and database paths will be updated. Are you sure?',
+    'admin.search.result_link'    => 'Go to page',
+    'admin.users.delete_confirm_named' => 'User ":name" will be deleted. This cannot be undone. Are you sure?',
+    'admin.analytics.polling_stopped' => 'Live stream stopped because of a connection error. Reload the page to restart it.',
+];

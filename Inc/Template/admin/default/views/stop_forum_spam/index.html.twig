@@ -5,7 +5,7 @@
         <div class="row g-2 align-items-center">
             <div class="col">
                 <h2 class="page-title">{{ lang('admin.sfs.title') }}</h2>
-                <div class="text-secondary mt-1">{{ lang('admin.sfs.intro')|raw }}</div>
+                <div class="text-secondary mt-1">{{ lang('admin.sfs.intro')|lang_html }}</div>
             </div>
         </div>
     </div>
@@ -116,7 +116,7 @@
     rawJson: lang('admin.sfs.raw_json'),
     onlyWhenListedFooter: lang('admin.sfs.only_when_listed_footer'),
 } %}
-<script type="application/json" id="sfs-test-i18n">{{ sfsI18n|json_encode|raw }}</script>
+<script type="application/json" id="sfs-test-i18n">{{ sfsI18n|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
 <script>
 (function () {
     var btn = document.getElementById('sfs-test-btn');
@@ -196,7 +196,7 @@
         fd.append('test_ip', document.getElementById('sfs-test-ip').value);
         wrap.style.display = 'block';
         wrap.innerHTML = '<div class="text-secondary">…</div>';
-        fetch({{ urlTest|json_encode|raw }}, { method: 'POST', body: fd, credentials: 'same-origin' })
+        fetch({{ urlTest|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (j) {
                 wrap.innerHTML = renderResult(j);

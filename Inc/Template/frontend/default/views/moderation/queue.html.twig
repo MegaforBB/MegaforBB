@@ -1,0 +1,137 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'queue' %}
+
+{% block mod_title %}{{ core__('modq.queue_title') }}{% endblock %}
+
+{% block mod_content %}
+<div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+  <a href="{{ core_url('moderation/queue?tab=topics') }}" class="rounded px-3 py-1.5 {{ tab == 'topics' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50' }}">{{ core__('modq.tab_topics') }}</a>
+  <a href="{{ core_url('moderation/queue?tab=posts') }}" class="rounded px-3 py-1.5 {{ tab == 'posts' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50' }}">{{ core__('modq.tab_posts') }}</a>
+
+  <form method="get" action="{{ core_url('moderation/queue') }}" class="ml-auto flex items-center gap-2">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <select name="forum_id" aria-label="{{ core__('modq.filter_forum')|e('html_attr') }}" class="rounded border border-gray-300 px-2 py-1.5 text-sm">
+      <option value="">{{ core__('modq.filter_all') }}</option>
+      {% for fid, fname in forumOptions %}<option value="{{ fid }}"{{ filters.forum_id == fid ? ' selected' }}>{{ core_e(fname) }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50">{{ core__('modq.filter') }}</button>
+  </form>
+</div>
+
+{% if items is empty %}
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg p-8 text-center text-gray-600">{{ core__('modq.empty') }}</div>
+{% else %}
+
+<div class="mb-3 flex flex-col gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+  <p class="m-0">{{ core__('modq.bulk_hint') }}</p>
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" id="modq-select-all" class="rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50">{{ core__('modq.select_all') }}</button>
+    <form method="post" action="{{ core_url('moderation/queue/bulk') }}" id="modq-bulk-form" class="flex flex-wrap items-center gap-2">
+      {{ core_csrf_field('mod_queue')|raw }}
+      <input type="hidden" name="type" value="{{ tab == 'posts' ? 'post' : 'topic' }}">
+      <div id="modq-ids-slot" class="hidden" aria-hidden="true"></div>
+      <button type="submit" name="bulk_action" value="approve" class="rounded border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-800 hover:bg-green-100">{{ core__('modq.bulk_approve_selected') }}</button>
+      <button type="submit" name="bulk_action" value="reject" class="rounded border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100" data-confirm="{{ core__('modq.reject_confirm')|e('html_attr') }}">{{ core__('modq.bulk_reject_selected') }}</button>
+      <span class="text-gray-300">|</span>
+      <button type="submit" name="bulk_action" value="approve" data-apply-all="1" class="rounded border border-green-200 bg-white px-3 py-1.5 text-xs font-medium text-green-800 hover:bg-green-50" data-confirm="{{ core__('modq.confirm_bulk_approve_all')|e('html_attr') }}">{{ core__('modq.bulk_approve_all') }}</button>
+      <button type="submit" name="bulk_action" value="reject" data-apply-all="1" class="rounded border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-50" data-confirm="{{ core__('modq.confirm_bulk_reject_all')|e('html_attr') }}">{{ core__('modq.bulk_reject_all') }}</button>
+    </form>
+  </div>
+</div>
+
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-x-auto">
+  <table class="min-w-full text-sm">
+    <thead class="bg-gray-50 text-left text-gray-600"><tr>
+      <th class="w-10 px-3 py-2"><span class="sr-only">{{ core__('modq.select_all') }}</span></th>
+      <th class="px-3 py-2">{{ core__('modq.col_content') }}</th>
+      <th class="px-3 py-2">{{ core__('modq.col_author') }}</th>
+      <th class="px-3 py-2">{{ core__('modq.col_forum') }}</th>
+      <th class="px-3 py-2">{{ core__('modq.col_date') }}</th>
+      <th class="px-3 py-2">{{ core__('modq.col_actions') }}</th>
+    </tr></thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for it in items %}
+      <tr class="hover:bg-gray-50/50">
+        <td class="px-3 py-2 align-top">
+          <input type="checkbox" class="modq-cb h-5 w-5 rounded border-gray-400 text-blue-600" value="{{ it.id }}" aria-label="{{ core__('modq.col_content') }} #{{ it.id }}">
+        </td>
+        <td class="px-3 py-2">
+          {% if tab == 'topics' %}
+            <a href="{{ core_url('topic/' ~ it.id) }}" class="font-medium text-[#1a252f] hover:text-blue-700 hover:underline">{{ core_e(it.title) }}</a>
+          {% else %}
+            <a href="{{ core_url('topic/' ~ it.topic_id) }}" class="font-medium text-[#1a252f] hover:text-blue-700 hover:underline">{{ core_e(it.title) }}</a>
+            <span class="text-gray-500">— {{ core__('mod.post_hash', { id: it.id }) }}</span>
+          {% endif %}
+          {% if it.preview != '' %}<div class="mt-1 max-w-md text-xs text-gray-600">{{ core_e(it.preview) }}</div>{% endif %}
+        </td>
+        <td class="px-3 py-2">{% if it.author %}<a href="{{ core_url('member/' ~ (it.author|url_encode)) }}" class="text-blue-700 hover:underline">{{ core_e(it.author) }}</a>{% else %}—{% endif %}</td>
+        <td class="px-3 py-2 text-gray-600">{{ core_e(it.forum_name) }}</td>
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ it.created_at }}</td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          {% set canApprove = tab == 'topics' ? canApproveTopic : canApprovePost %}
+          {% set canDelete = tab == 'topics' ? canDeleteTopic : canDeletePost %}
+          {% if canApprove %}
+          <form method="post" action="{{ core_url('moderation/queue/' ~ (tab == 'posts' ? 'post' : 'topic') ~ '/' ~ it.id ~ '/approve') }}" class="inline">
+            {{ core_csrf_field('mod_queue')|raw }}
+            <button type="submit" class="text-green-700 hover:underline mr-2">{{ core__('modq.approve') }}</button>
+          </form>
+          {% endif %}
+          {% if canDelete %}
+          <form method="post" action="{{ core_url('moderation/queue/' ~ (tab == 'posts' ? 'post' : 'topic') ~ '/' ~ it.id ~ '/reject') }}" class="inline" data-confirm="{{ core__('modq.reject_confirm')|e('html_attr') }}">
+            {{ core_csrf_field('mod_queue')|raw }}
+            <button type="submit" class="text-red-700 hover:underline">{{ core__('modq.reject') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pages > 1 %}
+<nav class="mt-4 flex items-center gap-3 text-sm" aria-label="{{ core__('modq.pagination', { page: page, pages: pages })|e('html_attr') }}">
+  {% if page > 1 %}<a class="hover:underline" href="?{{ query|merge({page: page - 1})|url_encode }}">‹ {{ core__('modq.prev') }}</a>{% endif %}
+  <span>{{ core__('modq.pagination', { page: page, pages: pages }) }} ({{ total }})</span>
+  {% if page < pages %}<a class="hover:underline" href="?{{ query|merge({page: page + 1})|url_encode }}">{{ core__('modq.next') }} ›</a>{% endif %}
+</nav>
+{% endif %}
+
+<script>
+(function () {
+  var selAll = document.getElementById('modq-select-all');
+  var form = document.getElementById('modq-bulk-form');
+  var slot = document.getElementById('modq-ids-slot');
+  if (!form || !slot) return;
+  function syncIds() {
+    slot.innerHTML = '';
+    var any = false;
+    document.querySelectorAll('.modq-cb:checked').forEach(function (cb) {
+      any = true;
+      var i = document.createElement('input');
+      i.type = 'hidden'; i.name = 'ids[]'; i.value = cb.value;
+      slot.appendChild(i);
+    });
+    return any;
+  }
+  if (selAll) {
+    selAll.addEventListener('click', function () {
+      var boxes = document.querySelectorAll('.modq-cb');
+      var set = !boxes.length || !boxes[0].checked;
+      boxes.forEach(function (cb) { cb.checked = set; });
+    });
+  }
+  form.addEventListener('submit', function (e) {
+    var applyAll = e.submitter && e.submitter.dataset && e.submitter.dataset.applyAll === '1';
+    if (!applyAll) {
+      syncIds();
+    } else {
+      var h = document.createElement('input');
+      h.type = 'hidden'; h.name = 'apply_all'; h.value = '1';
+      slot.appendChild(h);
+    }
+  });
+})();
+</script>
+{% endblock %}

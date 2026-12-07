@@ -47,6 +47,9 @@ class TopicController extends BaseController
             return '';
         }
         $content = str_replace("\0", '', $content);
+        if (\App\Services\BBCodeLegacy::has($content)) {
+            $content = \App\Services\BBCodeLegacy::toHtml($content); // eski içe aktarılmış BBCode: editörde HTML olarak açılsın
+        }
         if (preg_match('/&lt;(?:p|div|span|strong|em|a|br|img|iframe|blockquote|pre|code|ul|ol|li|h\d)\b/i', $content)) {
             $content = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             if (preg_match('/&lt;(?:p|div|span|strong|em|a|br|img|iframe|blockquote|pre|code|ul|ol|li|h\d)\b/i', $content)) {
@@ -63,13 +66,23 @@ class TopicController extends BaseController
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
-        $topic = Topic::with(['forum', 'prefix'])->where('id', $topicId)->first();
+        $topic = Topic::withTrashed()->with(['forum', 'prefix'])->where('id', $topicId)->first();
         if (!$topic) {
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
         $user = $this->app->auth()->user();
         $currentUserId = $user ? (int)$user->id : null;
+        $Perm = \App\Services\Moderation\ModPermissionService::class;
+        $canViewDeleted = $Perm::can($user, 'mod.view_deleted', $topic->forum);
+        $canViewModerated = $Perm::can($user, 'mod.view_moderated', $topic->forum);
+        // Silinmiş konu yalnız mod.view_deleted; onay bekleyen konu yalnız sahibi / mod.view_moderated
+        if (($topic->deleted_at !== null && !$canViewDeleted)
+            || ((int) ($topic->is_approved ?? 1) !== 1 && !$canViewModerated && (!$currentUserId || (int) $topic->user_id !== $currentUserId))) {
+            http_response_code(404);
+            return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
+        }
+        $this->postVis = ['trashed' => $canViewDeleted, 'moderated' => $canViewModerated, 'viewer' => (int) $currentUserId];
         $isScheduledOwn = ($topic->status ?? '') === Topic::STATUS_SCHEDULED && $currentUserId && (int)$topic->user_id === $currentUserId;
         if (($topic->status ?? '') === Topic::STATUS_CANCELLED) {
             http_response_code(404);
@@ -100,8 +113,7 @@ class TopicController extends BaseController
 
 
         if ((int)($topicObj->is_private ?? 0) === 1) {
-            $rid = $user ? (int)($user->role_id ?? 0) : 0;
-            $isOwnerOrStaff = $currentUserId === (int)$topicObj->user_id || $rid === 1 || $rid === 2;
+            $isOwnerOrStaff = $currentUserId === (int)$topicObj->user_id || \App\Services\Moderation\ModPermissionService::can($user, 'mod.view_moderated', $topic->forum);
             $isAllowedViewer = $currentUserId > 0 && \App\Models\TopicPrivateViewer::where('topic_id', $topicId)->where('user_id', $currentUserId)->exists();
             if (!$isOwnerOrStaff && !$isAllowedViewer) {
                 return $this->layout('topic/private_topic', [
@@ -218,7 +230,9 @@ class TopicController extends BaseController
             'is_question' => isset($topic->type) && $topic->type === 'question',
             'accepted_post_id' => isset($topic->accepted_post_id) ? (int)$topic->accepted_post_id : null,
             'can_bump' => $canBump,
-            'can_reply' => $user && !($topic->is_locked ?? false) && $user->hasPermission('forum.create_post', $topic->forum),
+            'can_reply' => $user && (!($topic->is_locked ?? false) || $Perm::can($user, 'mod.reply_locked', $topic->forum))
+                && $topic->deleted_at === null && $user->hasPermission('forum.create_post', $topic->forum),
+            'modCaps' => $Perm::capsFor($user, $topic->forum),
             'is_scheduled_own' => $isScheduledOwn,
             'scheduled_publish_at' => $isScheduledOwn ? $topic->scheduled_publish_at : null,
             'scheduled_notice_text' => $isScheduledOwn && $topic->scheduled_publish_at
@@ -402,12 +416,35 @@ class TopicController extends BaseController
         }
     }
 
+    /** show() tarafından ayarlanır: ['trashed' => mod.view_deleted, 'moderated' => mod.view_moderated] (forum kapsamlı). */
+    private array $postVis = ['trashed' => false, 'moderated' => false, 'viewer' => 0];
+
+    /** Silinmiş mesaj yalnız mod.view_deleted; onay bekleyen mesaj yalnız sahibi / mod.view_moderated görür. */
+    private function scopePostVisibility($query): void
+    {
+        if ($this->postVis['trashed']) {
+            $query->withTrashed();
+        } else {
+            $query->whereNull('posts.deleted_at');
+        }
+        if (!$this->postVis['moderated']) {
+            $viewer = (int) $this->postVis['viewer'];
+            $query->where(function ($q) use ($viewer) {
+                $q->where('posts.is_approved', 1);
+                if ($viewer > 0) {
+                    $q->orWhere('posts.user_id', $viewer);
+                }
+            });
+        }
+    }
+
     /** Toplam mesaj sayısı (silinmemiş, engellenen kullanıcılar hariç). */
     protected function getPostCount(int $topicId, array $blocked = []): int
     {
         $query = Post::query()
             ->where('topic_id', $topicId)
-            ->whereNull('posts.deleted_at');
+            ->where('posts.topic_id', $topicId);
+        $this->scopePostVisibility($query);
         if (!empty($blocked)) {
             $query->whereNotIn('user_id', $blocked);
         }
@@ -436,7 +473,8 @@ class TopicController extends BaseController
                 'replies.user',
             ])
             ->where('topic_id', $topicId)
-            ->whereNull('posts.deleted_at');
+            ->where('posts.topic_id', $topicId);
+        $this->scopePostVisibility($query);
 
         if (!empty($blocked)) {
             $query->whereNotIn('user_id', $blocked);
@@ -515,6 +553,8 @@ class TopicController extends BaseController
                 'body_html' => core_hide_guest_content($post->body_html ?? '', $applyGuestHide),
                 'like_count' => (int) ($post->like_count ?? 0),
                 'is_first_post' => (bool) ($post->is_first_post ?? false),
+                'deleted_at' => $post->deleted_at ? $this->formatDateTime($post->deleted_at) : null,
+                'is_approved' => (int) ($post->is_approved ?? 1),
                 'created_at' => $this->formatDateTime($post->created_at),
                 'edited_at' => $this->formatDateTime($post->edited_at),
                 'edit_count' => (int) ($post->edit_count ?? 0),
@@ -656,7 +696,7 @@ class TopicController extends BaseController
 
         $topic = Topic::with('forum')->find($topicId);
 
-        if (!$topic) {
+        if (!$topic || !\App\Services\TopicAccess::canView($user, $topic)) {
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
@@ -674,7 +714,14 @@ class TopicController extends BaseController
             return '';
         }
 
-        if (isset($topic->is_locked) && $topic->is_locked) {
+        // Onay bekleyen konuya yalnızca sahibi ve görme yetkisi olanlar yanıt yazabilir
+        if ((int) ($topic->is_approved ?? 1) !== 1 && (int) $topic->user_id !== (int) $user->id
+            && !\App\Services\Moderation\ModPermissionService::can($user, 'mod.view_moderated', $topic->forum)) {
+            http_response_code(404);
+            return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
+        }
+
+        if (!empty($topic->is_locked) && !\App\Services\Moderation\ModPermissionService::can($user, 'mod.reply_locked', $topic->forum)) {
             $this->app->session()->getFlashBag()->add('reply_error', lang('topic.locked'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
@@ -752,7 +799,11 @@ class TopicController extends BaseController
             $topicId = (int) $topic->id;
 
             $topicService = core_make(\App\Services\TopicService::class, null, $this->app);
-            $post = $topicService->replyTopic($topic, $user, $body, $bodyHtml, $replyToId);
+            $pendingApproval = \App\Services\TopicService::requiresApproval($topic->forum, $user, false);
+            $post = $topicService->replyTopic($topic, $user, $body, $bodyHtml, $replyToId, $pendingApproval);
+            if ($pendingApproval) {
+                $this->app->session()->getFlashBag()->add('topic_ok', lang('modact.post_pending_approval'));
+            }
 
             $attachmentIds = isset($_POST['attachment_ids']) && is_array($_POST['attachment_ids']) ? array_map('intval', array_filter($_POST['attachment_ids'])) : [];
             if (!empty($attachmentIds) && $post) {
@@ -889,8 +940,7 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
-        $rid = (int)($user->role_id ?? 0);
-        if ($topic->user_id != $user->id && $rid !== 1 && $rid !== 2) {
+        if ($topic->user_id != $user->id && !\App\Services\Moderation\ModPermissionService::can($user, 'mod.edit_thread', $topic->forum)) {
             $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_edit_permission'));
             $this->redirect(core_url('topic/' . topic_url_path($topic)));
             return '';
@@ -976,8 +1026,7 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
-        $rid = (int)($user->role_id ?? 0);
-        if ($topic->user_id != $user->id && $rid !== 1 && $rid !== 2) {
+        if ($topic->user_id != $user->id && !\App\Services\Moderation\ModPermissionService::can($user, 'mod.edit_thread', $topic->forum)) {
             $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_edit_permission'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
@@ -1263,7 +1312,7 @@ class TopicController extends BaseController
         $value = (int)($_POST['value'] ?? 0);
         if ($value !== 1 && $value !== -1) {
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Geçersiz parametre.'], 400);
+                $this->json(['ok' => false, 'error' => core__('topic.invalid_vote')], 400);
                 return '';
             }
             $this->redirect(core_url(''));
@@ -1272,7 +1321,7 @@ class TopicController extends BaseController
         $postId = resolve_post_id($id);
         if ($postId === null) {
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Mesaj bulunamadı.'], 404);
+                $this->json(['ok' => false, 'error' => core__('thread.post_not_found')], 404);
                 return '';
             }
             $this->redirect(core_url(''));
@@ -1281,7 +1330,7 @@ class TopicController extends BaseController
         $post = Post::with('topic')->find($postId);
         if (!$post) {
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Mesaj bulunamadı.'], 404);
+                $this->json(['ok' => false, 'error' => core__('thread.post_not_found')], 404);
                 return '';
             }
             $this->redirect(core_url(''));
@@ -1290,7 +1339,7 @@ class TopicController extends BaseController
         $topic = $post->topic;
         if (!$topic || ($topic->type ?? '') !== 'question') {
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Bu konu soru-cevap türünde değil.'], 400);
+                $this->json(['ok' => false, 'error' => core__('topic.not_question_type')], 400);
                 return '';
             }
             $this->redirect(core_url('topic/' . topic_url_path_by_id($post->topic_id)));
@@ -1298,10 +1347,10 @@ class TopicController extends BaseController
         }
         if ((int)$post->user_id === (int)$user->id) {
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Kendi mesajınıza oy veremezsiniz.'], 400);
+                $this->json(['ok' => false, 'error' => core__('topic.cannot_vote_own')], 400);
                 return '';
             }
-            $this->app->session()->getFlashBag()->add('topic_error', 'Kendi mesajınıza oy veremezsiniz.');
+            $this->app->session()->getFlashBag()->add('topic_error', core__('topic.cannot_vote_own'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($post->topic_id)));
             return '';
         }
@@ -1356,10 +1405,10 @@ class TopicController extends BaseController
         } catch (\Throwable $e) {
             error_log('Post vote error: ' . $e->getMessage());
             if ($isAjax) {
-                $this->json(['ok' => false, 'error' => 'Sistem hatası oluştu.'], 500);
+                $this->json(['ok' => false, 'error' => core__('common.system_error')], 500);
                 return '';
             }
-            $this->app->session()->getFlashBag()->add('topic_error', 'Sistem hatası oluştu.');
+            $this->app->session()->getFlashBag()->add('topic_error', core__('common.system_error'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($post->topic_id)));
             return '';
         }
@@ -1564,6 +1613,10 @@ class TopicController extends BaseController
         }
 
         if (!$this->canEditPost($user, $post)) {
+            if ((int) $post->user_id !== (int) $user->id) {
+                $pt = Topic::withTrashed()->find((int) $post->topic_id);
+                \App\Services\Moderation\ModLogService::denied($user, 'post_edit', 'post', (int) $post->id, $pt ? (int) $pt->forum_id : null, (int) $post->topic_id);
+            }
             $this->app->session()->getFlashBag()->add('post_error', lang('topic.no_edit_post_permission'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($post->topic_id)));
             return '';
@@ -1619,6 +1672,10 @@ class TopicController extends BaseController
             $post->edit_count += 1;
             $post->updated_at = \now();
             $post->save();
+            if ((int) $post->user_id !== $currentUserId) {
+                $pt = Topic::withTrashed()->find((int) $post->topic_id);
+                \App\Services\Moderation\ModLogService::record($user, 'post_edit', 'post', (int) $post->id, $pt ? (int) $pt->forum_id : null, (int) $post->topic_id, (int) $post->user_id, $editReason ?: null);
+            }
 
             $this->app->security()->recordAction(\App\Services\SecurityService::ACTION_EDIT_POST, (int) $user->id, $ip);
             $this->redirect(core_url('topic/' . topic_url_path_by_id($post->topic_id)));
@@ -1646,6 +1703,16 @@ class TopicController extends BaseController
         if (!$post) {
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
+        }
+
+        // Geçmiş yalnızca mesaj sahibi ve staff içindir (arayüzde bağlantı da yalnızca onlara gösterilir); eski içerik başkalarına sızmasın.
+        $viewer = $this->app->auth()->user();
+        if (!$viewer) {
+            $this->redirect(core_url('login') . '?return=' . rawurlencode('/post/' . $id . '/edit-history'));
+            return '';
+        }
+        if ((int) $post->user_id !== (int) $viewer->id && ($deny = $this->modGate($viewer, 'mod.view_edit_history', $post, 'post_edit_history'))) {
+            return $deny;
         }
 
         // Objeye dönüştürüp beklenen title'ı ekleyelim (eski template yapısı topic_title bekliyor olabilir)
@@ -1837,11 +1904,15 @@ class TopicController extends BaseController
         }
 
         try {
+            // forum_id/topic_id: Mod CP kapsam filtresi için (migration backfill eski kayıtları doldurur).
+            $reportTopic = $post ? \App\Models\Topic::withTrashed()->find((int) $post->topic_id) : null;
             PostReport::create([
                 'post_id' => (int) $postId,
                 'reporter_user_id' => $user->id,
                 'reason' => $reason,
                 'status' => PostReport::STATUS_PENDING,
+                'topic_id' => $reportTopic ? (int) $reportTopic->id : null,
+                'forum_id' => $reportTopic ? (int) $reportTopic->forum_id : null,
                 'created_at' => \now(),
             ]);
 
@@ -1862,14 +1933,32 @@ class TopicController extends BaseController
         return '';
     }
 
+    /** Mod izni kapısı (forum nesneden sunucuda türetilir). Yetkisizse 403/404 sayfası döner, yetkiliyse null. */
+    private function modGate(?object $user, string $key, $subject, string $logAction): ?string
+    {
+        try {
+            \App\Services\Moderation\ModPermissionService::assertCan($user, $key, $subject, $logAction);
+            return null;
+        } catch (\App\Services\Moderation\ModAuthException $e) {
+            $code = $e->getCode() === 404 ? 404 : 403;
+            http_response_code($code);
+            return $code === 404
+                ? $this->layout('404', ['pageTitle' => lang('error.not_found')], false)
+                : $this->layout('403', ['pageTitle' => lang('error.forbidden'), 'message' => lang('error.no_permission')], false);
+        }
+    }
+
     private function canEditPost(object $user, object $post): bool
     {
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid === 1 || $rid === 2) {
-            return true;
-        }
+        $forum = \App\Services\Moderation\ModPermissionService::resolveForum($post instanceof Post ? $post : Post::find((int) $post->id));
         if ((int)$post->user_id !== (int)$user->id) {
+            return \App\Services\Moderation\ModPermissionService::can($user, 'mod.edit_post', $forum);
+        }
+        if (!$user->hasPermission('forum.edit_own_post', $forum)) {
             return false;
+        }
+        if (\App\Services\Moderation\ModPermissionService::can($user, 'mod.edit_bypass_timeout', $forum)) {
+            return true;
         }
         $timeout = (int) $this->getSetting('edit_timeout_minutes', '0');
         if ($timeout > 0 && !empty($post->created_at)) {
@@ -1908,16 +1997,18 @@ class TopicController extends BaseController
         }
 
         // Konu sahibi veya admin (1) / moderatör (2) silebilir
-        $rid = (int)($user->role_id ?? 0);
-        if ($topic->user_id != $user->id && $rid !== 1 && $rid !== 2) {
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_delete_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
+        $isOwner = (int) $topic->user_id === (int) $user->id;
+        if (!$isOwner && ($deny = $this->modGate($user, 'mod.delete_thread', $topic, 'thread_delete'))) {
+            return $deny;
+        }
+        if ($isOwner && !$user->hasPermission('forum.delete_own_post', $topic->forum)) {
+            http_response_code(403);
+            return $this->layout('403', ['pageTitle' => lang('error.forbidden'), 'message' => lang('error.no_permission')], false);
         }
 
         try {
-            $topicService = core_make(\App\Services\TopicService::class);
-            $topicService->deleteTopic($topic, (int) $user->id);
+            $topicService = core_make(\App\Services\TopicService::class, null, $this->app);
+            $topicService->deleteTopic($topic, (int) $user->id, !$isOwner, trim((string) ($_POST['reason'] ?? '')) ?: null);
 
             $this->app->event()->dispatch(new \App\Events\TopicDeleted($topic, (int) $user->id), \App\Events\TopicDeleted::NAME);
 
@@ -1949,12 +2040,6 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
-        }
         if (!core_csrf_valid('topic_action', (string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
@@ -1965,11 +2050,17 @@ class TopicController extends BaseController
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
+        if ($deny = $this->modGate($user, 'mod.lock_thread', $topic, 'thread_lock')) {
+            return $deny;
+        }
         $newLock = (int)($topic->is_locked ?? 0) ? 0 : 1;
 
-        $topic->is_locked = $newLock;
-        $topic->updated_at = \now();
-        $topic->save();
+        \Illuminate\Database\Capsule\Manager::connection()->transaction(function () use ($topic, $newLock, $user) {
+            $topic->is_locked = $newLock;
+            $topic->updated_at = \now();
+            $topic->save();
+            \App\Services\Moderation\ModLogService::record($user, $newLock ? 'thread_lock' : 'thread_unlock', 'topic', (int) $topic->id, (int) $topic->forum_id, (int) $topic->id, (int) $topic->user_id);
+        });
 
         $this->app->session()->getFlashBag()->add('topic_ok', $newLock ? lang('topic.locked_success') : lang('topic.unlocked_success'));
         $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
@@ -1989,12 +2080,6 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
-        }
         if (!core_csrf_valid('topic_action', (string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
@@ -2005,11 +2090,17 @@ class TopicController extends BaseController
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
+        if ($deny = $this->modGate($user, 'mod.stick_thread', $topic, 'thread_sticky')) {
+            return $deny;
+        }
         $newSticky = (int)($topic->is_sticky ?? 0) ? 0 : 1;
 
-        $topic->is_sticky = $newSticky;
-        $topic->updated_at = \now();
-        $topic->save();
+        \Illuminate\Database\Capsule\Manager::connection()->transaction(function () use ($topic, $newSticky, $user) {
+            $topic->is_sticky = $newSticky;
+            $topic->updated_at = \now();
+            $topic->save();
+            \App\Services\Moderation\ModLogService::record($user, $newSticky ? 'thread_sticky' : 'thread_unsticky', 'topic', (int) $topic->id, (int) $topic->forum_id, (int) $topic->id, (int) $topic->user_id);
+        });
 
         $this->app->session()->getFlashBag()->add('topic_ok', $newSticky ? lang('topic.sticky_set') : lang('topic.sticky_removed'));
         $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
@@ -2088,8 +2179,7 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
+        if (!\App\Services\Moderation\ModPermissionService::can($user, 'mod.convert_thread', Topic::with('forum')->find($topicId)?->forum)) {
             $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
@@ -2135,8 +2225,7 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
+        if (!\App\Services\Moderation\ModPermissionService::can($user, 'mod.convert_thread', Topic::with('forum')->find($topicId)?->forum)) {
             $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
             $this->redirect(core_url(article_url_path_by_id($topicId)));
             return '';
@@ -2180,13 +2269,7 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
-        }
-        if (!core_csrf_valid('posts_bulk', (string)($_POST['_token'] ?? ''))) {
+        if (!core_csrf_valid('posts_bulk',(string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
@@ -2211,117 +2294,41 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
+        if ($action === 'merge' || $action === 'delete') {
+            if ($deny = $this->modGate($user, $action === 'merge' ? 'mod.merge_post' : 'mod.delete_post', $topic, 'posts_' . $action)) {
+                return $deny;
+            }
+        }
+        $svc = core_make(\App\Services\TopicService::class, null, $this->app);
+        $reason = trim((string) ($_POST['reason'] ?? '')) ?: null;
+        // Yalnızca bu konuya ait mesajlar (kapsam dışı ID'ler sessizce elenir)
+        $ownPosts = Post::where('topic_id', $topicId)->whereIn('id', $postIds)->orderBy('id')->get();
+
         if ($action === 'merge') {
-            sort($postIds);
-            $firstPostId = (int)($topic->first_post_id ?? 0);
-            $postIds = array_filter($postIds, fn ($pid) => $pid !== $firstPostId); // ilk mesajı birleştirme listesinden çıkar
-            if (count($postIds) < 2) {
+            $ids = $ownPosts->where('is_first_post', false)->pluck('id')->map(fn ($v) => (int) $v)->values()->all(); // ilk mesaj birleştirilemez
+            if (count($ids) < 2) {
                 $this->app->session()->getFlashBag()->add('topic_error', lang('topic.merge_first_exclude'));
                 $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
                 return '';
             }
-            $keepId = (int)$postIds[0];
-            $mergeIds = array_slice($postIds, 1);
-            $mergeIds = array_filter($mergeIds, fn ($pid) => $pid !== $firstPostId); // ilk mesaj asla silinmesin
-
-            $keepPost = Post::where('topic_id', $topicId)->where('id', $keepId)->first();
-            if (!$keepPost) {
-                $this->app->session()->getFlashBag()->add('topic_error', lang('topic.target_post_not_found'));
-                $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-                return '';
-            }
-            $newBody = $keepPost->body;
-            $newBodyHtml = $keepPost->body_html;
-
-            $others = Post::where('topic_id', $topicId)->whereIn('id', $mergeIds)->get();
-            foreach ($others as $other) {
-                $newBody .= "\n\n" . $other->body;
-                $newBodyHtml .= '<p class="merge-sep"></p>' . ($other->body_html ?? '');
-            }
-
             try {
-                DB::connection()->beginTransaction();
-                $keepPost->body = $newBody;
-                $keepPost->body_html = $newBodyHtml;
-                $keepPost->updated_at = \now();
-                $keepPost->save();
-
-                Post::where('topic_id', $topicId)->whereIn('id', $mergeIds)->delete(); // this is soft delete
-                PostLike::whereIn('post_id', $mergeIds)->delete();
-                PostReport::whereIn('post_id', $mergeIds)->delete();
-
-                $delta = count($mergeIds);
-                $topic->reply_count = max(0, $topic->reply_count - $delta);
-                $topic->updated_at = \now();
-                $topic->save();
-
-                Forum::where('id', $topic->forum_id)->update(['post_count' => DB::raw('GREATEST(0, CAST(post_count AS SIGNED) - ' . (int) $delta . ')')]);
-                DB::table('forum_stats')->where('id', 1)->update([
-                    'total_posts' => DB::raw('GREATEST(0, CAST(total_posts AS SIGNED) - ' . (int) $delta . ')'),
-                ]);
-
-                DB::connection()->commit();
-                $alertSvc = new UserAlertService();
-                foreach ($mergeIds as $mid) {
-                    $alertSvc->deleteForContent('post', (int) $mid);
-                }
+                $svc->mergePosts($topic, $ids[0], array_slice($ids, 1), $user, $reason);
                 $this->app->session()->getFlashBag()->add('topic_ok', lang('topic.merge_success'));
             } catch (\Throwable $e) {
-                DB::connection()->rollBack();
                 error_log('Topic posts bulk merge: ' . $e->getMessage());
                 $this->app->session()->getFlashBag()->add('topic_error', $this->dbErrorMessage($e));
             }
         } elseif ($action === 'delete') {
-            $postsToDelete = Post::where('topic_id', $topicId)->whereIn('id', $postIds)->get();
-            $toDelete = [];
-            $hasFirst = false;
-            foreach ($postsToDelete as $row) {
-                if (!empty($row->is_first_post)) {
-                    $hasFirst = true;
-                }
-                $toDelete[] = (int)$row->id;
-            }
-            if ($hasFirst) {
-                $this->app->session()->getFlashBag()->add('topic_error', lang('topic.first_post_cannot_delete'));
+            if ($ownPosts->isEmpty()) {
                 $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
                 return '';
             }
-            if (empty($toDelete)) {
-                $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-                return '';
-            }
-            $delta = count($toDelete);
-
             try {
-                DB::connection()->beginTransaction();
-                PostLike::whereIn('post_id', $toDelete)->delete();
-                PostReport::whereIn('post_id', $toDelete)->delete();
-                Post::where('topic_id', $topicId)->whereIn('id', $toDelete)->update(['deleted_at' => \now(), 'deleted_by' => $user->id]);
-
-                $topic->reply_count = max(0, $topic->reply_count - $delta);
-                $topic->updated_at = \now();
-                $topic->save();
-
-                Forum::where('id', $topic->forum_id)->update(['post_count' => DB::raw('GREATEST(0, CAST(post_count AS SIGNED) - ' . (int) $delta . ')')]);
-                DB::table('forum_stats')->where('id', 1)->update([
-                    'total_posts' => DB::raw('GREATEST(0, CAST(total_posts AS SIGNED) - ' . (int) $delta . ')'),
-                ]);
-
-                DB::connection()->commit();
-
-                $alertSvc = new UserAlertService();
-                foreach ($postsToDelete as $deletedPost) {
-                    try {
-                        $this->app->event()->dispatch(new \App\Events\PostDeleted($deletedPost, (int) $user->id), \App\Events\PostDeleted::NAME);
-                    } catch (\Throwable $e) {
-                        // Eklenti hatası ana akışı bozmasın
-                    }
-                    $alertSvc->deleteForContent('post', (int) $deletedPost->id);
-                }
-
+                $svc->deletePosts($ownPosts, $user, $reason);
                 $this->app->session()->getFlashBag()->add('topic_ok', lang('topic.posts_deleted'));
+            } catch (\DomainException $e) {
+                $this->app->session()->getFlashBag()->add('topic_error', lang('topic.first_post_cannot_delete'));
             } catch (\Throwable $e) {
-                DB::connection()->rollBack();
                 error_log('Topic posts bulk delete: ' . $e->getMessage());
                 $this->app->session()->getFlashBag()->add('topic_error', $this->dbErrorMessage($e));
             }
@@ -2345,13 +2352,7 @@ class TopicController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
-        }
-        if (!core_csrf_valid('posts_bulk_report', (string)($_POST['_token'] ?? ''))) {
+        if (!core_csrf_valid('posts_bulk_report',(string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
@@ -2369,9 +2370,13 @@ class TopicController extends BaseController
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
             return '';
         }
-        if (!Topic::where('id', $topicId)->exists()) {
+        $reportTopic = Topic::find($topicId);
+        if (!$reportTopic) {
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
+        }
+        if ($deny = $this->modGate($user, 'mod.handle_reports', $reportTopic, 'posts_bulk_report')) {
+            return $deny;
         }
         // Sadece bu konuya ait mesajları raporla (güvenlik: başka konudan post_id gönderilmesin)
         $allowedIds = Post::where('topic_id', $topicId)->whereIn('id', $postIds)->pluck('id')->toArray();
@@ -2382,6 +2387,8 @@ class TopicController extends BaseController
                 'reporter_user_id' => $user->id,
                 'reason' => $reason,
                 'status' => 'pending',
+                'topic_id' => (int) $reportTopic->id,
+                'forum_id' => (int) $reportTopic->forum_id,
                 'created_at' => \now(),
             ];
         }
@@ -2415,18 +2422,17 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
-        if (($user->role_id ?? 0) !== 1) { // Only admin for now
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_action_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
+        if ($deny = $this->modGate($user, 'mod.move_thread', $topic, 'thread_move')) {
+            return $deny;
         }
 
-        $forums = \App\Models\Forum::orderBy('name', 'asc')->get(['id', 'name']);
+        // Hedef: yalnızca mod.move_thread yetkisi olunan forumlar
+        $forums = array_map(fn ($t) => (object) $t, (new \App\Services\TopicBulkModerationService($this->app))->moveTargets($user, 'mod.move_thread', ($topic->type ?? 'topic') === 'article'));
 
         // UI may expect legacy stdClass/json structure
         // stdclass olarak hazırlıyoruz:
         $topicObj = (object)$topic->toArray();
-        $forumsArr = json_decode(json_encode($forums));
+        $forumsArr = $forums;
 
         $error = $this->app->session()->getFlashBag()->get('topic_move_error');
         $error = is_array($error) ? ($error[0] ?? '') : $error;
@@ -2447,12 +2453,12 @@ class TopicController extends BaseController
             return '';
         }
         $user = $this->app->auth()->user();
-        if (!$user || ($user->role_id ?? 0) !== 1) {
+        if (!$user) {
             $this->redirect(core_url('login'));
             return '';
         }
 
-        if (!core_csrf_valid('move_topic', (string)($_POST['_token'] ?? ''))) {
+        if (!core_csrf_valid('move_topic',(string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_move_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId) . '/move'));
             return '';
@@ -2473,6 +2479,20 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
+        // Kaynak VE hedef forumda yetki (forum sunucuda türetilir)
+        if ($deny = $this->modGate($user, 'mod.move_thread', $topic, 'thread_move')) {
+            return $deny;
+        }
+        if ($deny = $this->modGate($user, 'mod.move_thread', \App\Models\Forum::find($newForumId), 'thread_move')) {
+            return $deny;
+        }
+
+        if (!\App\Services\TopicBulkModerationService::typeFitsForum((string) ($topic->type ?? 'topic'), $newForumId)) {
+            $this->app->session()->getFlashBag()->add('topic_move_error', lang('topic.move_target_forum_not_found'));
+            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId) . '/move'));
+            return '';
+        }
+
         if ($topic->forum_id == $newForumId) {
             $this->app->session()->getFlashBag()->add('topic_move_error', lang('topic.move_already_in_forum'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId) . '/move'));
@@ -2480,8 +2500,8 @@ class TopicController extends BaseController
         }
 
         try {
-            $topicService = core_make(\App\Services\TopicService::class);
-            if ($topicService->moveTopic($topicId, $newForumId)) {
+            $topicService = core_make(\App\Services\TopicService::class, null, $this->app);
+            if ($topicService->moveTopic($topicId, $newForumId, $user, trim((string) ($_POST['reason'] ?? '')) ?: null)) {
                 $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
                 return '';
             }
@@ -2517,10 +2537,8 @@ class TopicController extends BaseController
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
 
-        if (($user->role_id ?? 0) !== 1) { // Only admin for now
-            $this->app->session()->getFlashBag()->add('topic_error', lang('topic.no_action_permission'));
-            $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId)));
-            return '';
+        if ($deny = $this->modGate($user, 'mod.merge_thread', $topic, 'thread_merge')) {
+            return $deny;
         }
 
         $error = $this->app->session()->getFlashBag()->get('topic_merge_error');
@@ -2541,12 +2559,12 @@ class TopicController extends BaseController
             return '';
         }
         $user = $this->app->auth()->user();
-        if (!$user || ($user->role_id ?? 0) !== 1) {
+        if (!$user) {
             $this->redirect(core_url('login'));
             return '';
         }
 
-        if (!core_csrf_valid('merge_topic', (string)($_POST['_token'] ?? ''))) {
+        if (!core_csrf_valid('merge_topic',(string)($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('topic_merge_error', core__('common.invalid_csrf'));
             $this->redirect(core_url('topic/' . topic_url_path_by_id($topicId) . '/merge'));
             return '';
@@ -2572,9 +2590,17 @@ class TopicController extends BaseController
             return '';
         }
 
+        // Kaynak VE hedef konunun forumunda yetki
+        if ($deny = $this->modGate($user, 'mod.merge_thread', $sourceTopic, 'thread_merge')) {
+            return $deny;
+        }
+        if ($deny = $this->modGate($user, 'mod.merge_thread', $targetTopic, 'thread_merge')) {
+            return $deny;
+        }
+
         try {
-            $topicService = core_make(\App\Services\TopicService::class);
-            if ($topicService->mergeTopics($topicId, $targetTopicId)) {
+            $topicService = core_make(\App\Services\TopicService::class, null, $this->app);
+            if ($topicService->mergeTopics($topicId, $targetTopicId, $user, trim((string) ($_POST['reason'] ?? '')) ?: null)) {
                 $this->redirect(core_url('topic/' . topic_url_path_by_id($targetTopicId)));
                 return '';
             }
@@ -2678,27 +2704,7 @@ class TopicController extends BaseController
         $user = $this->app->auth()->user();
         $currentUserId = $user ? (int) $user->id : null;
 
-        if (($topic->status ?? '') === Topic::STATUS_CANCELLED) {
-            return ['topic' => null, 'user' => $user, 'blocked' => []];
-        }
-        $isScheduledOwn = ($topic->status ?? '') === Topic::STATUS_SCHEDULED
-            && $currentUserId
-            && (int) $topic->user_id === $currentUserId;
-        if (($topic->status ?? '') === Topic::STATUS_SCHEDULED && !$isScheduledOwn) {
-            return ['topic' => null, 'user' => $user, 'blocked' => []];
-        }
-
-        if ((int) ($topic->is_private ?? 0) === 1) {
-            $rid = $user ? (int) ($user->role_id ?? 0) : 0;
-            $isOwnerOrStaff = $currentUserId === (int) $topic->user_id || $rid === 1 || $rid === 2;
-            $isAllowedViewer = $currentUserId
-                && \App\Models\TopicPrivateViewer::where('topic_id', $topicId)->where('user_id', $currentUserId)->exists();
-            if (!$isOwnerOrStaff && !$isAllowedViewer) {
-                return ['topic' => null, 'user' => $user, 'blocked' => []];
-            }
-        }
-
-        if ($user && !$user->hasPermission('forum.view', $topic->forum)) {
+        if (!\App\Services\TopicAccess::canView($user, $topic)) {
             return ['topic' => null, 'user' => $user, 'blocked' => []];
         }
 
@@ -2745,8 +2751,8 @@ class TopicController extends BaseController
             $lastId = (int) ($_GET['last_id'] ?? 0);
         }
         $blocked = $ctx['blocked'];
-        $maxIterations = 12;
-        $sleepSeconds = 2;
+        $maxIterations = 5; // ~25 sn; sorgu sayısı 12 -> 5
+        $sleepSeconds = 5;
 
         for ($i = 0; $i < $maxIterations; $i++) {
             if (connection_aborted()) {
@@ -2795,7 +2801,7 @@ class TopicController extends BaseController
         $topicId = $this->resolveTopicIdentifier($id);
         $pid = (int) $postId;
         if ($topicId === null || $pid <= 0) {
-            return $this->liveJson(['ok' => false, 'error' => 'Invalid request'], 400);
+            return $this->liveJson(['ok' => false, 'error' => core__('api.invalid_request')], 400);
         }
 
         $ctx = $this->resolveLiveTopicContext($topicId);
@@ -2817,13 +2823,13 @@ class TopicController extends BaseController
             ->where('topic_id', $topicId)
             ->whereNull('deleted_at')
             ->first();
-        if (!$post) {
-            return $this->liveJson(['ok' => false, 'error' => 'Not found'], 404);
+        if (!$post || !\App\Services\TopicAccess::canView($ctx['user'], $ctx['topic'], $post)) {
+            return $this->liveJson(['ok' => false, 'error' => core__('error.not_found')], 404);
         }
 
         $blocked = $ctx['blocked'];
         if (!empty($blocked) && in_array((int) ($post->user_id ?? 0), $blocked, true)) {
-            return $this->liveJson(['ok' => false, 'error' => 'Not found'], 404);
+            return $this->liveJson(['ok' => false, 'error' => core__('error.not_found')], 404);
         }
 
         $topic = $ctx['topic'];
@@ -2872,6 +2878,8 @@ class TopicController extends BaseController
             'body_html' => $post->body_html,
             'like_count' => (int) ($post->like_count ?? 0),
             'is_first_post' => (bool) ($post->is_first_post ?? false),
+            'deleted_at' => $post->deleted_at ? $this->formatDateTime($post->deleted_at) : null,
+            'is_approved' => (int) ($post->is_approved ?? 1),
             'created_at' => $this->formatDateTime($post->created_at),
             'edited_at' => $this->formatDateTime($post->edited_at),
             'edit_count' => (int) ($post->edit_count ?? 0),
@@ -2969,8 +2977,7 @@ class TopicController extends BaseController
         if ((int) ($topic->is_private ?? 0) === 1) {
             $user = $this->app->auth()->user();
             $currentUserId = $user ? (int) $user->id : 0;
-            $rid = $user ? (int) ($user->role_id ?? 0) : 0;
-            $isOwnerOrStaff = $currentUserId === (int) $topic->user_id || $rid === 1 || $rid === 2;
+            $isOwnerOrStaff = $currentUserId === (int) $topic->user_id || \App\Services\Moderation\ModPermissionService::can($user, 'mod.view_moderated', $topic->forum);
             $isAllowedViewer = $currentUserId > 0 && \App\Models\TopicPrivateViewer::where('topic_id', $topicIdInt)->where('user_id', $currentUserId)->exists();
             if (!$isOwnerOrStaff && !$isAllowedViewer) {
                 return $this->layout('topic/private_topic', [

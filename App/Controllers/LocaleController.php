@@ -8,8 +8,6 @@ use Forecor\Core\Application;
 
 class LocaleController extends BaseController
 {
-    private const ALLOWED_LOCALES = ['tr', 'en'];
-
     public function __construct(Application $app)
     {
         parent::__construct($app);
@@ -19,7 +17,7 @@ class LocaleController extends BaseController
     public function switchGet(): string
     {
         $locale = trim((string) ($_GET['locale'] ?? ''));
-        if ($locale !== '' && in_array($locale, self::ALLOWED_LOCALES, true)) {
+        if ($locale !== '' && $this->app->translator()->isSupported($locale)) {
             try {
                 $session = \Forecor\Core\SessionManager::get();
                 $session->set('locale', $locale);
@@ -43,7 +41,7 @@ class LocaleController extends BaseController
         }
 
         $locale = trim($_POST['locale'] ?? '');
-        if ($locale !== '' && in_array($locale, self::ALLOWED_LOCALES, true)) {
+        if ($locale !== '' && $this->app->translator()->isSupported($locale)) {
             try {
                 \Forecor\Core\SessionManager::get()->set('locale', $locale);
                 $this->app->translator()->setLocale($locale);

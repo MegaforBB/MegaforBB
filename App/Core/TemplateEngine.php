@@ -6,6 +6,8 @@ namespace App\Core;
 
 use App\Models\Setting;
 use Twig\Environment;
+use Twig\Extension\SandboxExtension;
+use Twig\Sandbox\SecurityPolicy;
 use Twig\Loader\FilesystemLoader;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -53,7 +55,7 @@ class TemplateEngine
 
         $loader = new FilesystemLoader($paths);
         if (class_exists(\App\Services\PluginLoader::class)) {
-            foreach (\App\Services\PluginLoader::getPluginViewPaths($this->basePath) as $namespace => $pluginPath) {
+            foreach (\App\Services\PluginLoader::getModuleViewPaths($this->basePath) + \App\Services\PluginLoader::getPluginViewPaths($this->basePath) as $namespace => $pluginPath) {
                 $loader->addPath($pluginPath, $namespace);
             }
         }
@@ -68,6 +70,14 @@ class TemplateEngine
             'strict_variables' => false,
         ]);
 
+        // Admin'in girdiği serbest şablonlar (postbit_advanced_template) yalnızca render_twig_string içinde sandbox'lanır.
+        $this->twig->addExtension(new SandboxExtension(new SecurityPolicy(
+            ['if', 'for', 'set'],
+            ['escape', 'e', 'raw', 'upper', 'lower', 'capitalize', 'title', 'length', 'default', 'date', 'number_format', 'join', 'trim', 'nl2br', 'striptags', 'slice', 'first', 'last'],
+            [],
+            [],
+            ['range', 'core_e', 'core_url', 'core__', 'lang']
+        ), false));
         $this->twig->addGlobal('php_version', PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION);
         $this->registerFunctions();
         $this->registerFilters();
@@ -76,6 +86,28 @@ class TemplateEngine
 
     private function registerFilters(): void
     {
+        // Çeviri metni için HTML: yalnız strong/code/em/br/a[href http(s)] kalır; gerisi escape edilir (DB override ile XSS önleme).
+        $this->twig->addFilter(new TwigFilter('lang_html', function (?string $s): string {
+            $parts = preg_split('/(<\/?(?:strong|code|em|br|a)\b[^>]*>)/i', (string) $s, -1, PREG_SPLIT_DELIM_CAPTURE);
+            $out = '';
+            foreach ($parts as $i => $p) {
+                if ($i % 2 === 0) {
+                    $out .= htmlspecialchars($p, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+                } elseif (preg_match('/^<(\/?)(strong|code|em|br|a)\b(.*)>$/is', $p, $m)) {
+                    $t = strtolower($m[2]);
+                    if ($m[1] === '/') {
+                        $out .= '</' . $t . '>';
+                    } elseif ($t === 'a') {
+                        if (preg_match('/\shref\s*=\s*(?:"(https?:\/\/[^"<>]*)"|\'(https?:\/\/[^\'<>]*)\')/i', $m[3], $h)) {
+                            $out .= '<a href="' . htmlspecialchars($h[1] !== '' ? $h[1] : $h[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . '"' . (preg_match('/\starget\s*=\s*["\']_blank["\']/i', $m[3]) ? ' target="_blank"' : '') . ' rel="noopener noreferrer">';
+                        }
+                    } else {
+                        $out .= '<' . $t . '>';
+                    }
+                }
+            }
+            return $out;
+        }, ['is_safe' => ['html']]));
         $this->twig->addFilter(new TwigFilter('schema_ld_json', function (?string $s): string {
             if ($s === null || $s === '') {
                 return '';
@@ -211,6 +243,7 @@ class TemplateEngine
             'core_csrf_field' => 'core_csrf_field',
             'core_redirect_url_safe' => 'core_redirect_url_safe',
             'avatar_display_name' => 'avatar_display_name',
+            'avatar_fallback_url' => 'avatar_fallback_url',
             'core_sanitize_html' => 'core_sanitize_html',
             'core_quote_bb_to_html' => 'core_quote_bb_to_html',
             'core_display_post_html' => 'core_display_post_html',
@@ -229,6 +262,29 @@ class TemplateEngine
             $options = $name === 'core_e' ? ['is_safe' => ['html']] : [];
             $this->twig->addFunction(new TwigFunction($name, $callable, $options));
         }
+
+        // Önbellek kırma sürümü: istek başına değişmez, dosya değişince (mtime) değişir. Bulunamazsa uygulama sürümü.
+        $basePath = $this->basePath;
+        $theme = $this->getActiveTheme($this->context === 'admin' ? 'active_admin_theme' : 'active_frontend_theme');
+        $assetVer = static function (array $candidates) {
+            foreach ($candidates as $file) {
+                if (is_file($file)) {
+                    $t = @filemtime($file);
+                    if ($t) {
+                        return (string) $t;
+                    }
+                }
+            }
+            return (string) (function_exists('core_config') ? core_config('app.version', '1') : '1');
+        };
+        $this->twig->addFunction(new TwigFunction('theme_asset_ver', function (string $path) use ($basePath, $theme, $assetVer) {
+            $rel = str_replace('/', DIRECTORY_SEPARATOR, ltrim($path, '/'));
+            $dir = $basePath . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Template' . DIRECTORY_SEPARATOR . $this->context . DIRECTORY_SEPARATOR;
+            return $assetVer([$dir . $theme . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $rel, $dir . 'default' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $rel]);
+        }));
+        $this->twig->addFunction(new TwigFunction('public_asset_ver', function (string $path) use ($basePath, $assetVer) {
+            return $assetVer([$basePath . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, ltrim($path, '/'))]);
+        }));
 
         $this->twig->addFunction(new TwigFunction('hook', function (string $name, array $payload = []) {
             return function_exists('core_event_dispatch') ? core_event_dispatch($name, $payload) : null;
@@ -280,13 +336,20 @@ class TemplateEngine
             if ($template === '') {
                 return '';
             }
+            $sandbox = $this->twig->getExtension(SandboxExtension::class);
+            $was = $sandbox->isSandboxed();
             try {
+                $sandbox->enableSandbox();
                 return $this->twig->createTemplate($template)->render($context);
             } catch (\Throwable $e) {
                 if (function_exists('core_config') && core_config('app.debug', false)) {
                     return '<!-- postbit template error: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . ' -->';
                 }
                 return '';
+            } finally {
+                if (!$was) {
+                    $sandbox->disableSandbox();
+                }
             }
         }, ['is_safe' => ['html']]));
     }

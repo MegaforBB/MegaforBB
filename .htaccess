@@ -13,9 +13,13 @@ DirectoryIndex public/index.php
     # --- Edge: ACME / sertifika doğrulama (nginx: location ~ /.well-known) ---
     RewriteRule ^\.well-known/ - [L]
 
-    # --- Edge: megaforbb.com.tr → https://www.megaforbb.org ---
+    # --- Tarayıcıda görünen /public/ önekini kaldır (cPanel public_html kurulumu) ---
+    RewriteCond %{THE_REQUEST} \s/+public/([^\s?]*) [NC]
+    RewriteRule ^public/(.*)$ /$1 [R=301,L]
+
+    # --- Edge: megaforbb.com.tr → forum (tek atımlı 301; Search Console uyumlu) ---
     RewriteCond %{HTTP_HOST} ^(www\.)?megaforbb\.com\.tr$ [NC]
-    RewriteRule ^ https://www.megaforbb.org%{REQUEST_URI} [R=301,L]
+    RewriteRule ^ https://www.forum.megaforbb.org%{REQUEST_URI} [R=301,L]
 
     # --- Edge: HTTP → HTTPS (localhost / Laragon geliştirme hariç) ---
     RewriteCond %{HTTPS} off
@@ -77,12 +81,12 @@ DirectoryIndex public/index.php
 
 # --- Güvenlik: hassas konfigürasyon dosyaları (nginx + mevcut .env koruması) ---
 <IfModule mod_authz_core.c>
-    <FilesMatch "^(\.env(\..*)?|composer\.(json|lock)|phpunit\.xml|tailwind\.config\.(js|cjs|mjs|ts)|postcss\.config\.(js|cjs|mjs|ts)|vite\.config\.(js|cjs|mjs|ts)|webpack\.config\.(js|cjs|mjs|ts)|rollup\.config\.(js|cjs|mjs|ts)|tsconfig\.json|jsconfig\.json)$">
+    <FilesMatch "^(\.env(\..*)?|.+\.sql|composer\.(json|lock)|phpunit\.xml|tailwind\.config\.(js|cjs|mjs|ts)|postcss\.config\.(js|cjs|mjs|ts)|vite\.config\.(js|cjs|mjs|ts)|webpack\.config\.(js|cjs|mjs|ts)|rollup\.config\.(js|cjs|mjs|ts)|tsconfig\.json|jsconfig\.json)$">
         Require all denied
     </FilesMatch>
 </IfModule>
 <IfModule !mod_authz_core.c>
-    <FilesMatch "^(\.env(\..*)?|composer\.(json|lock)|phpunit\.xml|tailwind\.config\.(js|cjs|mjs|ts)|postcss\.config\.(js|cjs|mjs|ts)|vite\.config\.(js|cjs|mjs|ts)|webpack\.config\.(js|cjs|mjs|ts)|rollup\.config\.(js|cjs|mjs|ts)|tsconfig\.json|jsconfig\.json)$">
+    <FilesMatch "^(\.env(\..*)?|.+\.sql|composer\.(json|lock)|phpunit\.xml|tailwind\.config\.(js|cjs|mjs|ts)|postcss\.config\.(js|cjs|mjs|ts)|vite\.config\.(js|cjs|mjs|ts)|webpack\.config\.(js|cjs|mjs|ts)|rollup\.config\.(js|cjs|mjs|ts)|tsconfig\.json|jsconfig\.json)$">
         Order allow,deny
         Deny from all
     </FilesMatch>

@@ -18,6 +18,10 @@ class PostReport extends Model
         'status',
         'reviewed_at',
         'reviewed_by',
+        'forum_id',
+        'topic_id',
+        'assigned_to',
+        'resolution_note',
     ];
 
     public $timestamps = false;
@@ -39,6 +43,11 @@ class PostReport extends Model
     public function reporter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reporter_user_id');
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function reviewedByUser(): BelongsTo

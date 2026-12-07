@@ -1,53 +1,46 @@
+{# ACP kabuğu. acpPart='tabs' -> üst sekme çubuğu, acpPart='side' -> sol kenar çubuğu. Veri: adminNavGroups (sekme -> children[heading|separator|item]). #}
 {% set adminPath = adminPath ?? env('ADMIN_PATH', 'admin') %}
 {% set navGroups = adminNavGroups ?? [] %}
-{% set adminActiveGroup = adminActiveGroup ?? 'dashboard' %}
-{% set adminActiveChildUrl = adminActiveChildUrl ?? '' %}
-<nav class="admin-rail" id="admin-rail">
-    <div class="admin-rail-logo">
-        <a href="{{ core_url('') }}" title="MegaforBB">
-            <img src="https://raw.githubusercontent.com/Megabre/MegaforBB/refs/heads/main/megafav.png" alt="MegaforBB" style="width:32px;height:32px;border-radius:8px;display:block;">
-        </a>
-    </div>
-    <div class="admin-rail-nav">
+{% set activeId = adminActiveGroup ?? 'home' %}
+{% set activeChild = adminActiveChildUrl ?? '' %}
+{% set activeGroup = null %}
+{% for g in navGroups %}{% if g.id == activeId %}{% set activeGroup = g %}{% endif %}{% endfor %}
+{% if acpPart|default('tabs') == 'tabs' %}
+<nav class="acp-tabs-bar" aria-label="{{ core_e(lang('admin.acp.tabs_label')) }}">
+    <a class="acp-brand" href="{{ core_url(adminPath) }}" aria-label="{{ core_e(lang('admin.acp.home')) }}">
+        <img src="{{ (admin_logo_url|default('')) != '' ? admin_logo_url|e : core_url('img/megafav.png') }}" alt="" width="28" height="28">
+    </a>
+    <ul class="acp-tabs" data-acp-keynav>
         {% for group in navGroups %}
-            {% set isActive = adminActiveGroup == group.id %}
-            {% set hasChildren = group.children is defined and group.children is not empty %}
-            <a class="admin-rail-item{{ isActive ? ' active' : '' }}"
-               {% if hasChildren %}data-group="{{ group.id }}" href="javascript:void(0)"{% else %}href="{{ group.url }}"{% endif %}
-               title="{{ core_e(group.label) }}">
-                <i class="ti {{ group.icon }}"></i>
-                <span>{{ core_e(group.label) }}</span>
-            </a>
+            {% set firstUrl = '' %}
+            {% for c in group.children|default([]) %}{% if firstUrl == '' and c.url is defined and c.url and not (c.shortcut ?? false) %}{% set firstUrl = c.url %}{% endif %}{% endfor %}
+            {% set tabUrl = group.url|default(firstUrl|default('#')) %}
+            {% set isActive = activeId == group.id %}
+            <li>
+                <a class="acp-tab{{ isActive ? ' active' : '' }}" href="{{ tabUrl }}"{% if isActive %} aria-current="page"{% endif %} title="{{ core_e(group.label) }}">
+                    {% if group.icon|default('') %}<i class="ti {{ group.icon }}" aria-hidden="true"></i>{% endif %}
+                    <span>{{ core_e(group.label) }}</span>
+                </a>
+            </li>
         {% endfor %}
-    </div>
-    <div class="admin-rail-bottom">
-        <a class="admin-rail-item" href="{{ core_url('') }}" target="_blank" title="{{ core_e(admin__('header.go_to_site')) }}">
-            <i class="ti ti-external-link"></i>
-            <span>{{ lang('admin.menu.site') }}</span>
-        </a>
-    </div>
+    </ul>
 </nav>
-
-<aside class="admin-subnav{{ adminHasSubnav ? ' open' : '' }}" id="admin-subnav">
-    {% for group in navGroups %}
-        {% if group.children is defined and group.children is not empty %}
-            <div class="admin-subnav-panel{{ (adminActiveGroup == group.id) ? ' active' : '' }}" id="panel-{{ group.id }}">
-                <div class="admin-subnav-header">
-                    <h3><i class="ti {{ group.icon }} me-2" style="font-size:1.1rem;opacity:.7"></i>{{ core_e(group.label) }}</h3>
-                </div>
-                <div class="admin-subnav-list">
-                    {% for child in group.children %}
-                        {% if child.separator is defined and child.separator %}
-                            <div class="admin-subnav-sep"></div>
-                        {% else %}
-                            <a href="{{ child.url }}" class="{{ (adminActiveChildUrl == child.url) ? 'active' : '' }}">
-                                {% if child.icon is defined and child.icon %}<i class="ti {{ child.icon }} me-2" style="font-size:1rem;opacity:.55"></i>{% endif %}
-                                {{ core_e(child.label) }}
-                            </a>
-                        {% endif %}
-                    {% endfor %}
-                </div>
-            </div>
+{% elseif activeGroup and activeGroup.children|default([]) is not empty and (adminHasSubnav ?? true) %}
+<nav class="acp-sidebar" id="admin-subnav" aria-label="{{ core_e(activeGroup.label) }}">
+    {% for child in activeGroup.children %}
+        {% if child.separator|default(false) %}
+            <div class="acp-side-sep" role="separator"></div>
+        {% elseif child.heading is defined and child.heading %}
+            <h3 class="acp-side-heading">{{ core_e(child.heading) }}</h3>
+        {% else %}
+            {% set isShortcut = child.shortcut|default(false) %}
+            {% set isCur = (not isShortcut) and activeChild != '' and activeChild == child.url %}
+            <a href="{{ child.url }}" class="acp-side-link{{ isCur ? ' active' : '' }}"{% if isCur %} aria-current="page"{% endif %}>
+                {% if child.icon|default('') %}<i class="ti {{ child.icon }}" aria-hidden="true"></i>{% endif %}
+                <span>{{ core_e(child.label) }}</span>
+                {% if isShortcut %}<i class="ti ti-arrow-up-right acp-side-sc" aria-hidden="true"></i><span class="visually-hidden">({{ core_e(lang('admin.acp.shortcut')) }})</span>{% endif %}
+            </a>
         {% endif %}
     {% endfor %}
-</aside>
+</nav>
+{% endif %}

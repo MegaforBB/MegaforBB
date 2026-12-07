@@ -152,12 +152,12 @@
   gap: 0.38rem;
   align-items: center;
   margin: 0 0 0.85rem;
-  padding: 0.5rem 0.72rem;
-  border-radius: 0.62rem;
-  border: 1px solid var(--doc-border-soft);
-  background: rgba(255, 255, 255, 0.74);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--doc-muted);
-  font-size: 0.79rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
 }
 
 .doc-breadcrumb a {

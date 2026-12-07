@@ -1,0 +1,54 @@
+{% extends 'moderation/base.html.twig' %}
+{% block mod_content %}
+<h1 class="text-xl font-semibold mb-1">{{ core_e(t.username) }}</h1>
+<p class="mb-4 text-sm text-gray-600">
+  <a class="hover:underline" href="{{ core_url('member/' ~ t.username|e('url')) }}">{{ core__('modusers.public_profile') }}</a> ·
+  <a class="hover:underline" href="{{ core_url('moderation/users') }}">{{ core__('modusers.back') }}</a>
+</p>
+{% for m in modError ?? [] %}<div role="alert" class="mb-3 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">{{ core_e(m) }}</div>{% endfor %}
+{% for m in modOk ?? [] %}<div role="status" class="mb-3 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-md text-sm">{{ core_e(m) }}</div>{% endfor %}
+
+<dl class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-sm">
+  {% for k, v in {posts: stats.posts, warnings: stats.warnings_active ~ ' / ' ~ stats.warnings, bans: stats.bans_active ~ ' / ' ~ stats.bans, notes: stats.notes, points: t.warning_points} %}
+  <div class="rounded-lg bg-white ring-1 ring-gray-200 p-3"><dt class="text-gray-500">{{ core__('modusers.st_' ~ k) }}</dt><dd class="text-lg font-semibold">{{ v }}</dd></div>
+  {% endfor %}
+  <div class="rounded-lg bg-white ring-1 ring-gray-200 p-3"><dt class="text-gray-500">{{ core__('modusers.col_status') }}</dt><dd class="text-lg font-semibold">{{ t.is_banned ? core__('modusers.banned') : core__('modusers.active') }}</dd></div>
+</dl>
+<p class="mb-6 text-sm text-gray-600">
+  {{ core__('modusers.col_joined') }}: {{ t.created_at ? t.created_at|date('Y-m-d') : '—' }} ·
+  {{ core__('modusers.last_seen') }}: {{ t.last_activity_at ? t.last_activity_at|date('Y-m-d H:i') : '—' }}
+  {% if t.ip %} · {{ lang('front.common.ip') }}: {{ core_e(t.ip) }}{% endif %}
+</p>
+<p class="mb-6 flex flex-wrap gap-2 text-sm">
+  <a class="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50" href="{{ core_url('moderation/warnings/user/' ~ t.id) }}">{{ core__('modusers.view_warnings') }}</a>
+  <a class="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50" href="{{ core_url('moderation/log') }}?target={{ t.username|url_encode }}">{{ core__('modusers.view_log') }}</a>
+</p>
+
+<h2 class="text-lg font-semibold mb-2">{{ core__('modusers.notes') }}</h2>
+{% if canAct %}
+<form method="post" action="{{ core_url('moderation/users/' ~ t.id ~ '/notes') }}" class="mb-4 text-sm">
+  {{ core_csrf_field('mod_user_note')|raw }}
+  <label for="mod-note" class="sr-only">{{ core__('modusers.note_label') }}</label>
+  <textarea id="mod-note" name="note" rows="3" maxlength="2000" required class="w-full rounded border border-gray-300 px-3 py-2" placeholder="{{ core__('modusers.note_label')|e('html_attr') }}"></textarea>
+  <button type="submit" class="mt-2 rounded border border-gray-300 bg-white px-4 py-1.5 font-medium hover:bg-gray-50">{{ core__('modusers.note_add') }}</button>
+</form>
+{% endif %}
+<ul class="space-y-2">
+  {% for n in notes %}
+  <li class="rounded-lg bg-white ring-1 ring-gray-200 p-3 text-sm">
+    <div class="mb-1 flex items-center justify-between text-xs text-gray-500">
+      <span>{{ core_e(n.author ?? '—') }} · {{ n.created_at ? n.created_at|date('Y-m-d H:i') : '' }}</span>
+      {% if n.can_delete %}
+      <form method="post" action="{{ core_url('moderation/users/' ~ t.id ~ '/notes/' ~ n.id ~ '/delete') }}" data-confirm="{{ core__('modusers.note_confirm_delete')|e('html_attr') }}">
+        {{ core_csrf_field('mod_user_note')|raw }}
+        <button type="submit" class="text-red-700 hover:underline">{{ core__('modusers.note_delete') }}</button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="whitespace-pre-line">{{ core_e(n.note) }}</div>
+  </li>
+  {% else %}
+  <li class="text-sm text-gray-500">{{ core__('modusers.no_notes') }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

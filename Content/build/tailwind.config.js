@@ -5,6 +5,8 @@ module.exports = {
     './Forecor/**/*.php',
     './Inc/Template/**/*.twig',
     './Inc/Template/**/*.php',
+    './Inc/Template/**/assets/js/*.js',
+    './public/js/main.js',
   ],
   theme: {
     extend: {

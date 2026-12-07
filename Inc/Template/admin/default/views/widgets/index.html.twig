@@ -24,10 +24,10 @@
                     <table class="table table-vcenter table-sm card-table mb-0">
                         <thead>
                             <tr>
-                                <th style="width: 36px;"></th>
-                                <th>{{ lang('admin.widgets.col_title_type') }}</th>
-                                <th>{{ lang('admin.widgets.col_status') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col" style="width: 36px;"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
+                                <th scope="col">{{ lang('admin.widgets.col_title_type') }}</th>
+                                <th scope="col">{{ lang('admin.widgets.col_status') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody id="widget-tbody">
@@ -41,7 +41,7 @@
                                 <td>{% if w.enabled %}<span class="badge bg-success">{{ lang('admin.widgets.status_on') }}</span>{% else %}<span class="badge bg-secondary">{{ lang('admin.widgets.status_off') }}</span>{% endif %}</td>
                                 <td>
                                     <a href="{{ core_url(adminPath ~ '/widgets/edit/' ~ w.id) }}" class="btn btn-sm btn-ghost-secondary">{{ lang('admin.tags.btn_edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/widgets/delete/' ~ w.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.widgets.delete_confirm')|e('html_attr') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/widgets/delete/' ~ w.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.widgets.delete_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_widget_delete')|raw }}
                                         <button type="submit" class="btn btn-sm btn-ghost-secondary text-danger">{{ lang('admin.tags.btn_delete') }}</button>
                                     </form>
@@ -69,7 +69,7 @@
 {% endblock %}
 {% block scripts %}
 {% if widgets is not empty %}
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js" integrity="sha384-BSxuMLxX+FCbTdYec3TbXlnMGEEM2QXTFdtDaveen71o+jswm2J36+xFqp8k4VHM" crossorigin="anonymous"></script>
 <script>
 (function(){
     var tbody = document.getElementById('widget-tbody');

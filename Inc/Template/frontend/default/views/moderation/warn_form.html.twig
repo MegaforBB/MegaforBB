@@ -1,0 +1,57 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'warnings' %}
+
+{% block mod_title %}{{ core__('mw.title_warn_form') }}{% endblock %}
+
+{% block mod_content %}
+<div class="max-w-xl">
+  <form method="post" action="{{ core_url('moderation/warnings/issue') }}" class="space-y-4 rounded-lg bg-white p-4 shadow-sm ring-1 ring-gray-200">
+    {{ core_csrf_field('mod_warn')|raw }}
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="w-user">{{ core__('mw.f_user') }}</label>
+      <div class="mt-1 flex items-center gap-2">
+        <input id="w-user" type="text" name="username" value="{{ target ? target.username : '' }}" placeholder="{{ core__('mw.f_username')|e('html_attr') }}" autocomplete="off" class="block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+        <input type="hidden" name="user_id" id="w-user-id" value="{{ target ? target.id : '' }}">
+      </div>
+      <p class="mt-1 text-xs text-gray-500">{{ core__('mw.f_notify_hint') }}</p>
+    </div>
+
+    {% if post %}
+    <div class="rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+      <div class="text-xs text-gray-500">{{ core__('mw.f_source_post') }} — <a class="text-blue-700 hover:underline" href="{{ core_url('topic/' ~ post.topic_id) }}#post-{{ post.id }}">{{ core__('mw.a_view_post') }}</a></div>
+      <div class="mt-1 text-gray-700">{{ core_e(post.preview) }}</div>
+      <input type="hidden" name="post_id" value="{{ post.id }}">
+    </div>
+    {% endif %}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="block text-sm font-medium text-gray-700" for="w-points">{{ core__('mw.f_points') }}</label>
+        <input id="w-points" type="number" name="points" min="1" max="100" value="1" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+        <p class="mt-1 text-xs text-gray-500">{{ core__('mw.f_points_hint') }}</p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700" for="w-days">{{ core__('mw.f_duration_days') }}</label>
+        <input id="w-days" type="number" name="days" min="0" max="365" value="0" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+        <p class="mt-1 text-xs text-gray-500">{{ core__('mw.f_duration_hint') }}</p>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="w-title">{{ core__('mw.f_title') }}</label>
+      <input id="w-title" type="text" name="title" maxlength="160" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700" for="w-note">{{ core__('mw.f_note') }}</label>
+      <textarea id="w-note" name="note" rows="4" maxlength="2000" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm"></textarea>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="submit" class="rounded bg-[#1a252f] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f1720]">{{ core__('mw.f_submit_warn') }}</button>
+      <a href="{{ core_url('moderation/warnings') }}" class="px-3 py-2 text-sm text-gray-600 hover:underline">{{ core__('mw.f_cancel') }}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

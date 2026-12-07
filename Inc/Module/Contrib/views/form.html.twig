@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+{% include '@Contrib/_css.html.twig' %}
+<div class="cb">
+  <a class="muted" href="{{ core_url(cur.url) }}">← {{ cur.label }}</a>
+  <h1>{{ core__('contrib.title') }}</h1>
+  <p class="muted">{{ core__('contrib.intro') }}</p>
+  {% if flashError %}<div class="cb-alert e" role="alert">{{ flashError }}</div>{% endif %}
+  <form method="post" action="{{ core_url('contribute/' ~ type ~ '/' ~ id) }}" class="cb-card">
+    {{ core_csrf_field('contrib')|raw }}
+    <label for="cb-title">{{ core__('contrib.f_title') }}</label>
+    <input type="text" id="cb-title" name="title" maxlength="255" value="{{ cur.title }}" required>
+    <label for="cb-body">{{ core__('contrib.f_body') }}</label>
+    <textarea id="cb-body" name="body" data-editor data-initial-base64="{{ bodyB64 }}">{{ cur.body }}</textarea>
+    <label for="cb-note">{{ core__('contrib.f_note') }}</label>
+    <input type="text" id="cb-note" name="note" maxlength="500" placeholder="{{ core__('contrib.f_note_ph')|e('html_attr') }}">
+    <p style="margin-top:16px"><button class="cb-btn" type="submit">{{ core__('contrib.send') }}</button></p>
+  </form>
+</div>
+{% endblock %}

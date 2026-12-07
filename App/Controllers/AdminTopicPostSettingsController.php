@@ -28,7 +28,6 @@ class AdminTopicPostSettingsController extends AdminController
             'enable_inline_quotes' => $this->getSetting('enable_inline_quotes', '1') === '1',
             'topic_post_scrubber_enabled' => $this->getSetting('topic_post_scrubber_enabled', '1') === '1',
             'post_editor' => $this->normalizePostEditor($this->getSetting('post_editor', 'toast_ui')),
-            'post_editor' => $this->getSetting('post_editor', 'toast_ui') === 'tinymce' ? 'tinymce' : 'toast_ui',
         ];
         return $this->view('topic_post_settings/index', [
             'pageTitle' => lang('admin.topic_post.title'),
@@ -86,6 +85,6 @@ class AdminTopicPostSettingsController extends AdminController
 
     private function normalizePostEditor(string $value): string
     {
-        return in_array($value, ['toast_ui', 'tinymce', 'ckeditor'], true) ? $value : 'toast_ui';
+        return in_array($value, ['toast_ui', 'jodit', 'summernote'], true) ? $value : 'toast_ui';
     }
 }

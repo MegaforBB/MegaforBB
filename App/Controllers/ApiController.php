@@ -80,7 +80,7 @@ class ApiController extends BaseController
             return [
                 'id' => (int)$r->id,
                 'username' => $r->username,
-                'avatar' => $r->avatar_path ? asset_url($r->avatar_path) : ('https://ui-avatars.com/api/?name=' . urlencode($r->username ?? 'User') . '&size=40'),
+                'avatar' => $r->avatar_path ? asset_url($r->avatar_path) : avatar_fallback_url($r->username ?? 'User'),
             ];
         })->all();
         $this->json(['users' => $users]);
@@ -275,8 +275,8 @@ class ApiController extends BaseController
         $lastId = (int) ($_SERVER['HTTP_LAST_EVENT_ID'] ?? 0);
         $userId = (int) $user->id;
         $blocked = $this->layoutService()->getBlockedUserIds($userId);
-        $maxIterations = 12;
-        $sleepSeconds = 2;
+        $maxIterations = 5; // ~25 sn; sorgu sayısı 12 -> 5
+        $sleepSeconds = 5;
         for ($i = 0; $i < $maxIterations; $i++) {
             if (connection_aborted()) {
                 exit;
@@ -436,7 +436,7 @@ class ApiController extends BaseController
             $joinedAt = date('d M Y', strtotime((string) $user->created_at));
         }
 
-        $avatarUrl = $user->avatar_path ? asset_url($user->avatar_path) : ('https://ui-avatars.com/api/?name=' . urlencode($user->username ?? 'User') . '&size=80');
+        $avatarUrl = $user->avatar_path ? asset_url($user->avatar_path) : avatar_fallback_url($user->username ?? 'User');
         $this->json([
             'id' => (int)$user->id,
             'username' => $user->username,
@@ -473,12 +473,12 @@ class ApiController extends BaseController
                 ->whereHas('topic', fn ($q) => $q->visibleToUserWithPrivacy($viewerId, $isStaff)->whereNull('deleted_at'))
                 ->first();
         }
-        if (!$post || !$post->topic) {
+        if (!$post || !$post->topic || !\App\Services\TopicAccess::canView($viewer, $post->topic->loadMissing('forum'), $post)) {
             $this->json(['error' => $post ? lang('api.post_not_found') : lang('api.invalid_request')], $post ? 404 : 400);
             return '';
         }
         $u = $post->user;
-        $avatarUrl = $u && $u->avatar_path ? asset_url($u->avatar_path) : ('https://ui-avatars.com/api/?name=' . urlencode($u->username ?? 'User') . '&size=80');
+        $avatarUrl = $u && $u->avatar_path ? asset_url($u->avatar_path) : avatar_fallback_url($u->username ?? 'User');
         $snippet = mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($post->body_html ?? ''))), 0, 120);
         if (mb_strlen($snippet) >= 120) {
             $snippet .= '...';
@@ -629,6 +629,10 @@ class ApiController extends BaseController
 
     public function topicViewerPing(): string
     {
+        if (!UploadController::csrfOrSameOrigin('viewer_ping')) {
+            $this->json(['ok' => false, 'error' => 'csrf'], 419);
+            return '';
+        }
         $topicId = (int) ($_POST['topic_id'] ?? 0);
         $token   = trim((string) ($_POST['token'] ?? ''));
         if ($topicId <= 0 || $token === '' || strlen($token) > 64) {
@@ -707,7 +711,7 @@ class ApiController extends BaseController
                         'url'         => core_url('member/' . rawurlencode((string) ($u->username ?? ''))),
                         'avatar_url'  => $u->avatar_path
                             ? asset_url((string) $u->avatar_path)
-                            : ('https://ui-avatars.com/api/?name=' . urlencode((string) ($u->username ?? 'U')) . '&size=64'),
+                            : avatar_fallback_url((string) ($u->username ?? 'U')),
                     ];
                 }
             }

@@ -166,7 +166,7 @@
 
                     <hr class="my-4">
                     <h4 class="mb-2">{{ lang('admin.security_rtbh.title') }}</h4>
-                    <p class="text-secondary small mb-3">{{ lang('admin.security_rtbh.intro')|raw }}</p>
+                    <p class="text-secondary small mb-3">{{ lang('admin.security_rtbh.intro')|lang_html }}</p>
                     <input type="hidden" name="rtbh_enabled" value="0">
                     <div class="mb-3">
                         <label class="form-check form-switch">
@@ -188,7 +188,7 @@
                     <div id="rtbh-redirect-url-wrap" class="mb-3 {{ (s.rtbh_action ?? '') == 'redirect_url' ? '' : 'd-none' }}">
                         <label class="form-label">{{ lang('admin.security_rtbh.attack_redirect_label') }}</label>
                         <input type="url" name="rtbh_attack_redirect_url" class="form-control" value="{{ s.rtbh_attack_redirect_url ?? '' }}" placeholder="https://www.youtube.com/watch?v=..." maxlength="2048" autocomplete="off">
-                        <p class="form-hint mb-0 mt-1">{{ lang('admin.security_rtbh.attack_redirect_hint')|raw }}</p>
+                        <p class="form-hint mb-0 mt-1">{{ lang('admin.security_rtbh.attack_redirect_hint')|lang_html }}</p>
                     </div>
                     <div class="border rounded p-3 mb-3 bg-light">
                         <div class="row g-2 small">

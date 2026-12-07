@@ -8,7 +8,7 @@ use App\Models\PostReport;
 use App\Models\User;
 
 /**
- * Moderasyon: raporlanan mesajlar. Sadece admin (role_id=1) veya moderatör (role_id=2) erişebilir.
+ * Moderasyon: raporlanan mesajlar. Yalnızca staff (rolün is_staff bayrağı) erişebilir.
  */
 class ModerationController extends BaseController
 {
@@ -19,8 +19,7 @@ class ModerationController extends BaseController
             $this->redirect(core_url('login'));
             return null;
         }
-        $rid = (int)($user->role_id ?? 0);
-        if ($rid !== 1 && $rid !== 2) {
+        if (!$this->isStaffUser($user)) {
             $this->app->session()->getFlashBag()->add('mod_error', lang('mod.no_access'));
             $this->redirect(core_url(''));
             return null;
@@ -37,14 +36,29 @@ class ModerationController extends BaseController
             return '';
         }
 
+        $perPage = max(1, (int) $this->getSetting('posts_per_page', '15'));
         $reports = PostReport::query()
             ->with(['post.topic', 'post.user', 'reporter'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
             ->get()
-            ->map(function ($r) {
+            ->map(function ($r) use ($perPage) {
                 $p = $r->post;
                 $t = $p ? $p->topic : null;
+                // Raporlanan mesajın bulunduğu sayfa (mesajlar id sırasıyla listelenir) ve kısa önizleme.
+                $postPage = 1;
+                $preview = '';
+                if ($p && $t) {
+                    try {
+                        $before = (int) \App\Models\Post::where('topic_id', $t->id)->whereNull('deleted_at')->where('id', '<', $p->id)->count();
+                        $postPage = intdiv($before, $perPage) + 1;
+                    } catch (\Throwable $e) {
+                        $postPage = 1;
+                    }
+                    $raw = (string) ($p->body_html ?: $p->body);
+                    $plain = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                    $preview = mb_strlen($plain) > 200 ? mb_substr($plain, 0, 200) . '…' : $plain;
+                }
                 return (object) [
                     'id' => $r->id,
                     'post_id' => $r->post_id,
@@ -54,6 +68,8 @@ class ModerationController extends BaseController
                     'reviewed_at' => $r->reviewed_at,
                     'topic_id' => $t ? $t->id : null,
                     'body_html' => $p ? $p->body_html : null,
+                    'body_preview' => $preview,
+                    'post_page' => $postPage,
                     'post_author_id' => $p ? $p->user_id : null,
                     'topic_title' => $t ? $t->title : null,
                     'topic_slug' => $t ? $t->slug : null,
@@ -64,7 +80,7 @@ class ModerationController extends BaseController
             ->all();
         $stats = $this->getStats();
         $currentUser = $this->app->auth()->user();
-        $canEditPost = $currentUser && in_array((int) ($currentUser->role_id ?? 0), [1, 2], true);
+        $canEditPost = $currentUser && $this->isStaffUser($currentUser);
 
         return $this->layout('moderation/reports', [
             'reports' => $reports,

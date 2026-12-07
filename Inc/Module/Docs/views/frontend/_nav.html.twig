@@ -1,0 +1,21 @@
+{# GitHub Docs tarzı gezinme ağacı. Parametreler: tree, currentSection, currentPage, depth #}
+{% set depth = depth|default(0) %}
+<ul class="gd-nav gd-d{{ depth }}">
+{% for node in tree %}
+  {% set sec = node.section %}
+  {% set open = currentSection and (currentSection.id == sec.id or currentSection.parent_id == sec.id) %}
+  <li class="gd-grp">
+    <details {{ open ? 'open' : '' }}>
+      <summary><span class="gd-chev" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L9.69 8 6.22 4.53a.75.75 0 0 1 0-1.06Z"/></svg></span><a href="{{ core_url('documentation/' ~ node.path) }}">{{ sec.title }}</a></summary>
+      {% if node.pages is not empty %}
+      <ul class="gd-pages">
+        {% for p in node.pages %}
+        <li><a href="{{ core_url('documentation/' ~ node.path ~ '/' ~ p.slug) }}" data-t="{{ p.title|lower }}" data-s="{{ sec.title|e('html_attr') }}"{{ currentPage and currentPage.id == p.id ? ' class="on" aria-current="page"' : '' }}>{{ p.title }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if node.children is not empty %}{% include '@Docs/frontend/_nav.html.twig' with { tree: node.children, currentSection: currentSection, currentPage: currentPage, depth: depth + 1 } only %}{% endif %}
+    </details>
+  </li>
+{% endfor %}
+</ul>

@@ -29,7 +29,7 @@
         {% if flashOk %}
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ flashOk|e }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ lang('admin.sys_settings.alert_close')|e('html_attr') }}"></button>
         </div>
         {% endif %}
 
@@ -168,14 +168,14 @@
             </div>
 
             <div class="mt-4 mb-5">
-                <button type="submit" class="btn btn-primary px-5 py-2 fw-bold"><i class="ti ti-device-floppy me-2"></i> Ayarları Kaydet</button>
+                <button type="submit" class="btn btn-primary px-5 py-2 fw-bold"><i class="ti ti-device-floppy me-2"></i> {{ lang('admin.themes.save_settings')|e }}</button>
             </div>
         </form>
     </div>
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha384-eeLEhtwdMwD3X9y+8P3Cn7Idl/M+w8H4uZqkgD/2eJVkWIN1yKzEj6XegJ9dL3q0" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {

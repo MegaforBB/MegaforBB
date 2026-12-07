@@ -2,6 +2,11 @@
  * MegaforBB frontend core JS (theme agnostic)
  * Tema degistiginde de calismasi gereken sistem davranislari bu dosyada tutulur.
  * window.MEGAFORBB_UPLOAD_URL, MEGAFORBB_BASE_URL footer'da atanır.
+ *
+ * ERİŞİLEBİLİR DİYALOG: modal kapsayıcısına role="dialog" aria-modal="true" aria-labelledby="<başlık id>" verin;
+ * görünür olunca ('hidden' sınıfı kalkar / style / aria-hidden değişir) otomatik: ilk öğeye odak, Tab tuzağı,
+ * Esc ile kapatma, kapanınca önceki öğeye odak dönüşü. Kapat düğmesine data-dialog-close ekleyin (Esc onu tıklar;
+ * yoksa kapsayıcıya 'hidden' eklenir). Kendi klavyesini yöneten diyalog: data-dialog-managed. Bkz. "Dialog erişilebilirliği".
  */
 (function () {
   'use strict';
@@ -15,6 +20,70 @@
     baseUrl = (window.MEGAFORBB_BASE_URL || '').replace(/\/$/, '');
     return baseUrl;
   }
+
+
+  /** Hareket azaltma tercihine saygı: smooth kaydırma yalnızca izin varsa. */
+  function mfbbScrollBehavior() {
+    return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
+  }
+
+  /** HTML kaçışı (innerHTML'e gömülecek sunucu verisi için). */
+  function mfbbEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /** alert() yerine toast (erişilebilir, odak çalmaz); toast yoksa alert. */
+  function mfbbNotify(msg) {
+    if (typeof window.mfbbToast === 'function') window.mfbbToast(String(msg), 'error');
+    else window.alert(msg);
+  }
+
+  /** Yalnızca http(s) veya göreli URL'ye izin ver (javascript: vb. engellenir). */
+  function mfbbSafeUrl(u) {
+    u = String(u || '').trim();
+    return (/^(https?:\/\/|\/|#|\.)/i.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u)) ? u : '#';
+  }
+
+  /** CDN kütüphanesini (window.MEGAFORBB_LIBS[name] = [[src, sri], ...]) ihtiyaç anında sırayla yükler. */
+  var mfbbLibPromises = {};
+  function mfbbLoadLib(name) {
+    if (mfbbLibPromises[name]) return mfbbLibPromises[name];
+    var list = (window.MEGAFORBB_LIBS || {})[name] || (name === 'toastui' ? [["https://uicdn.toast.com/editor/3.2.2/toastui-editor-all.min.js"]] : []);
+    mfbbLibPromises[name] = list.reduce(function (chain, item) {
+      return chain.then(function () {
+        return new Promise(function (resolve) {
+          var el = document.createElement('script');
+          el.src = item[0];
+          if (item[1]) { el.integrity = item[1]; el.crossOrigin = 'anonymous'; }
+          el.async = false;
+          el.onload = el.onerror = function () { resolve(); };
+          document.head.appendChild(el);
+        });
+      });
+    }, Promise.resolve());
+    return mfbbLibPromises[name];
+  }
+
+  /** Yerel baş harf avatarı (data: URI SVG) — ui-avatars.com yerine; PHP avatar_fallback_url() ile aynı mantık. */
+  function mfbbAvatarFallback(name) {
+    var s = String(name || '').trim();
+    var letters = s ? Array.from(s).slice(0, 2).join('').toUpperCase() : '?';
+    var palette = ['1a252f', '1d4ed8', '0f766e', '7e22ce', 'b45309', 'be123c', '4d7c0f', '475569', '0e7490', '4338ca'];
+    var c = 0xFFFFFFFF, low = s.toLowerCase(), i, j, b;
+    var bytes = unescape(encodeURIComponent(low));
+    for (i = 0; i < bytes.length; i++) {
+      c ^= bytes.charCodeAt(i);
+      for (j = 0; j < 8; j++) { b = c & 1; c = (c >>> 1) ^ (b ? 0xEDB88320 : 0); }
+    }
+    var bg = palette[((c ^ 0xFFFFFFFF) >>> 0) % palette.length];
+    var esc = letters.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='#" + bg + "'/>" +
+      "<text x='32' y='32' dy='.35em' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-size='26' font-weight='600' fill='#ffffff'>" + esc + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  window.mfbbAvatarFallback = mfbbAvatarFallback;
 
   /** Toast UI Editor instance map: textarea id -> editor (for quote / form sync). */
   window.MEGAFORBB_EDITORS = window.MEGAFORBB_EDITORS || {};
@@ -297,8 +366,10 @@
       modal = document.createElement('div');
       modal.id = modalId;
       modal.className = 'mfbb-mention-modal hidden fixed inset-0 z-[9999] flex items-center justify-center p-4';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('data-dialog-managed', '1');
       modal.setAttribute('aria-modal', 'true');
-      modal.setAttribute('aria-label', 'Kullanıcı seçin');
+      modal.setAttribute('aria-label', getLang('choose_user', 'Kullanıcı seçin'));
       modal.innerHTML = '<div class="mfbb-mention-modal-backdrop absolute inset-0 bg-black/50" data-dismiss></div>' +
         '<div class="mfbb-mention-modal-box relative bg-white rounded-xl shadow-xl border border-gray-200 max-w-sm w-full max-h-[70vh] flex flex-col overflow-hidden">' +
         '<div class="mfbb-mention-modal-title px-4 py-3 border-b border-gray-200 text-sm font-semibold text-[#1a252f]"></div>' +
@@ -481,7 +552,7 @@
         items.forEach(function (el, i) {
           el.classList.toggle('bg-gray-50', i === state.index);
         });
-        if (items[state.index]) items[state.index].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (items[state.index]) items[state.index].scrollIntoView({ block: 'nearest', behavior: mfbbScrollBehavior() });
         return;
       }
       clearTimeout(state.debounce);
@@ -528,7 +599,7 @@
           showModal();
           var items = listEl.querySelectorAll('.mfbb-mention-item');
           if (items[0]) items[0].classList.add('bg-gray-50');
-          if (items[state.index]) items[state.index].scrollIntoView({ block: 'nearest' });
+          if (items[state.index]) items[state.index].scrollIntoView({ block: 'nearest', behavior: mfbbScrollBehavior() });
         });
       }, 120);
     }
@@ -575,11 +646,20 @@
   }
 
   function initEditors() {
-    if (window.MEGAFORBB_EDITOR === 'tinymce' || window.MEGAFORBB_EDITOR === 'ckeditor') {
+    if (window.MEGAFORBB_EDITOR && window.MEGAFORBB_EDITOR !== 'toast_ui') {
+      if (window.mfbbInitEditors) window.mfbbInitEditors(); // Jodit / Summernote: editor-adapters.js (soft-nav sonrası da)
       return;
     }
     var Editor = (window.toastui && window.toastui.Editor) || window.Editor;
     if (typeof Editor === 'undefined') {
+      if (document.querySelector('textarea[data-editor]:not([data-toastui-inited])') && !window.__mfbbToastLoading) {
+        window.__mfbbToastLoading = true;
+        // Yükleme başarısız olursa (ağ/engelleme) sonsuz yeniden deneme olmasın: bayrak açık kalır.
+        mfbbLoadLib('toastui').then(function () {
+          var ok = (window.toastui && window.toastui.Editor) || window.Editor;
+          if (ok) { window.__mfbbToastLoading = false; initEditors(); }
+        });
+      }
       fallbackDecodeEditorContent();
       return;
     }
@@ -625,6 +705,33 @@
       var editorEl = document.createElement('div');
       editorEl.id = 'mfbb-tui-' + id;
       wrap.appendChild(editorEl);
+      /* Admin → Editör seçenekleri sırası (window.MEGAFORBB_EDITOR_TOOLBAR); yoksa eski varsayılan düzen. */
+      var tbDefault = [
+        ['heading', 'bold', 'italic', { name: 'formatMenu', tooltip: (window.MEGAFORBB_EDITOR_LANG && window.MEGAFORBB_EDITOR_LANG.format_menu) || 'Biçimlendirme', popup: { body: formatPopupBody }, text: 'Aa', style: { fontWeight: 'bold', fontSize: '12px' } }, 'strike'],
+        ['hr', 'quote'],
+        ['ul', 'ol', 'task', 'indent', 'outdent'],
+        ['table', 'image', 'link', { name: 'media', tooltip: (window.MEGAFORBB_EDITOR_LANG && window.MEGAFORBB_EDITOR_LANG.media_embed) || 'Video ekle (YouTube, Dailymotion)', command: 'addMedia', text: '▶', style: { fontSize: '14px' } }],
+        ['code', 'codeblock'],
+        [
+          { name: 'colorMenu', tooltip: getEditorLang('text_color'), popup: { body: colorPopupBody }, text: 'A', style: { fontWeight: 'bold', color: '#c00' } },
+          { name: 'alignMenu', tooltip: getEditorLang('align_left'), popup: { body: alignmentPopupBody }, text: '≡', style: { fontSize: '16px' } },
+          { name: 'smileys', tooltip: window.MEGAFORBB_SMILEY_TOOLTIP || 'Emoji / Smiley', command: 'openSmileys', text: '🙂', style: { fontSize: '14px' } },
+          { name: 'secret', tooltip: secretTooltip, command: 'addSecret', text: '🔒', style: { fontSize: '14px' } },
+          { name: 'spoiler', tooltip: getEditorLang('spoiler_tooltip'), command: 'addSpoiler', text: '👁', style: { fontSize: '14px' } }
+        ]
+      ];
+      var tbItems = tbDefault;
+      var tbCfg = window.MEGAFORBB_EDITOR_TOOLBAR;
+      if (Array.isArray(tbCfg) && tbCfg.length) {
+        var tbMap = {};
+        tbDefault.forEach(function (g) { g.forEach(function (it) { tbMap[typeof it === 'string' ? it : ({ formatMenu: 'format', media: 'media', colorMenu: 'color', alignMenu: 'align', smileys: 'smileys', secret: 'secret', spoiler: 'spoiler' })[it.name]] = it; }); });
+        tbItems = [[]];
+        tbCfg.forEach(function (id) {
+          if (id === 'sep') { if (tbItems[tbItems.length - 1].length) tbItems.push([]); return; }
+          if (tbMap[id]) tbItems[tbItems.length - 1].push(tbMap[id]);
+        });
+        tbItems = tbItems.filter(function (g) { return g.length; });
+      }
       try {
         var editor = new Editor({
           el: editorEl,
@@ -635,24 +742,12 @@
           usageStatistics: false,
           placeholder: ta.getAttribute('placeholder') || getLang('content_placeholder', 'İçerik yazın...'),
           hideModeSwitch: false,
-          toolbarItems: [
-            ['heading', 'bold', 'italic', { name: 'formatMenu', tooltip: (window.MEGAFORBB_EDITOR_LANG && window.MEGAFORBB_EDITOR_LANG.format_menu) || 'Biçimlendirme', popup: { body: formatPopupBody }, text: 'Aa', style: { fontWeight: 'bold', fontSize: '12px' } }, 'strike'],
-            ['hr', 'quote'],
-            ['ul', 'ol', 'task', 'indent', 'outdent'],
-            ['table', 'image', 'link', { name: 'media', tooltip: (window.MEGAFORBB_EDITOR_LANG && window.MEGAFORBB_EDITOR_LANG.media_embed) || 'Video ekle (YouTube, Dailymotion)', command: 'addMedia', text: '▶', style: { fontSize: '14px' } }],
-            ['code', 'codeblock'],
-            [
-              { name: 'colorMenu', tooltip: getEditorLang('text_color'), popup: { body: colorPopupBody }, text: 'A', style: { fontWeight: 'bold', color: '#c00' } },
-              { name: 'alignMenu', tooltip: getEditorLang('align_left'), popup: { body: alignmentPopupBody }, text: '≡', style: { fontSize: '16px' } },
-              { name: 'smileys', tooltip: window.MEGAFORBB_SMILEY_TOOLTIP || 'Emoji / Smiley', command: 'openSmileys', text: '🙂', style: { fontSize: '14px' } },
-              { name: 'secret', tooltip: secretTooltip, command: 'addSecret', text: '🔒', style: { fontSize: '14px' } },
-              { name: 'spoiler', tooltip: getEditorLang('spoiler_tooltip'), command: 'addSpoiler', text: '👁', style: { fontSize: '14px' } }
-            ]
-          ],
+          toolbarItems: tbItems,
           hooks: {
             addImageBlobHook: function (blob, callback) {
               var formData = new FormData();
               formData.append('file', blob);
+              formData.append('_token', window.MEGAFORBB_UPLOAD_TOKEN || '');
               var path = window.MEGAFORBB_UPLOAD_URL || '/upload/image';
               var url = path.indexOf('http') === 0 ? path : (window.location.origin + path);
               fetch(url, {
@@ -959,7 +1054,7 @@
             if ((ta.value || '').trim() === '') {
               e.preventDefault();
               var msg = document.getElementById('mfbb-editor-required-msg');
-              if (msg) msg.classList.remove('hidden'); else alert(getLang('enter_content', 'İçerik girin.'));
+              if (msg) msg.classList.remove('hidden'); else mfbbNotify(getLang('enter_content', 'İçerik girin.'));
               return;
             }
             /* Gönderimde taslağı temizle */
@@ -1014,7 +1109,7 @@
                 }
                 var getContent = editor2.getHTML || editor2.getHtml;
                 if (typeof getContent === 'function') ta.value = getContent.call(editor2);
-                if ((ta.value || '').trim() === '') { e.preventDefault(); alert(getLang('enter_content', 'İçerik girin.')); }
+                if ((ta.value || '').trim() === '') { e.preventDefault(); mfbbNotify(getLang('enter_content', 'İçerik girin.')); }
               }, true);
             }
             return;
@@ -1129,10 +1224,10 @@
           listEl.innerHTML = viewers.map(function (v) {
             var visits = visitsTpl.replace(':count', String(v.view_count || 1));
             return '<div class="ips-profile-viewer-row">' +
-              '<img src="' + (v.avatar_url || '') + '" alt="" class="ips-profile-viewer-row__avatar">' +
+              '<img src="' + mfbbEsc(mfbbSafeUrl(v.avatar_url)) + '" alt="" class="ips-profile-viewer-row__avatar">' +
               '<div class="ips-profile-viewer-row__main">' +
-              '<a href="' + (v.profile_url || '#') + '" class="ips-profile-viewer-row__name">' + (v.username || '') + '</a>' +
-              '<div class="ips-profile-viewer-row__meta">' + (v.last_viewed_at || '') + ' · ' + visits + '</div>' +
+              '<a href="' + mfbbEsc(mfbbSafeUrl(v.profile_url || '#')) + '" class="ips-profile-viewer-row__name">' + mfbbEsc(v.username || '') + '</a>' +
+              '<div class="ips-profile-viewer-row__meta">' + mfbbEsc(v.last_viewed_at || '') + ' · ' + mfbbEsc(visits) + '</div>' +
               '</div></div>';
           }).join('');
         })
@@ -1349,11 +1444,11 @@
         var username = (this.getAttribute('data-username') || '').replace(/"/g, '');
 
         var replyBlock = document.getElementById('reply');
-        if (replyBlock) replyBlock.scrollIntoView({ behavior: 'smooth' });
+        if (replyBlock) replyBlock.scrollIntoView({ behavior: mfbbScrollBehavior() });
 
         if (replyToIdInput) replyToIdInput.value = postId;
         if (replyHintBox && replyHintText) {
-          replyHintText.innerHTML = '<i class="fa-solid fa-reply mr-1"></i> Replying to <strong>@' + escapeHtml(username) + '</strong> (Post #' + escapeHtml(postId) + ')';
+          replyHintText.innerHTML = '<i class="fa-solid fa-reply mr-1" aria-hidden="true"></i> ' + mfbbEsc(getLang('replying_to', 'Replying to')) + ' <strong>@' + escapeHtml(username) + '</strong> (Post #' + escapeHtml(postId) + ')';
           replyHintBox.classList.remove('hidden');
         }
 
@@ -1487,7 +1582,7 @@
         clearReplyContext();
 
         var replyBlock = document.getElementById('reply');
-        if (replyBlock) replyBlock.scrollIntoView({ behavior: 'smooth' });
+        if (replyBlock) replyBlock.scrollIntoView({ behavior: mfbbScrollBehavior() });
 
         insertQuoteToEditor(username, postId, body);
       });
@@ -1584,7 +1679,7 @@
         if (!insertSelectedMultiQuotes()) return;
 
         var replyBlock = document.getElementById('reply');
-        if (replyBlock) replyBlock.scrollIntoView({ behavior: 'smooth' });
+        if (replyBlock) replyBlock.scrollIntoView({ behavior: mfbbScrollBehavior() });
       });
     }
 
@@ -1714,7 +1809,7 @@
           }
           var el = document.getElementById('post-' + postId);
           if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el.scrollIntoView({ behavior: mfbbScrollBehavior(), block: 'start' });
           }
         })
         .catch(function () { });
@@ -1761,12 +1856,21 @@
 
       es.onerror = function () {
         try { es.close(); } catch (e) { }
+        if (window._mfbbTopicLiveSse === es) window._mfbbTopicLiveSse = null;
         if (reconnectTimer) clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(startSse, 3000);
+        reconnectTimer = setTimeout(function () { if (!document.hidden) startSse(); }, 5000);
       };
     }
 
-    startSse();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        if (window._mfbbTopicLiveSse) { try { window._mfbbTopicLiveSse.close(); } catch (e) { } window._mfbbTopicLiveSse = null; }
+      } else if (!window._mfbbTopicLiveSse && document.getElementById('thread-posts-region') === region) {
+        startSse();
+      }
+    });
+    if (!document.hidden) startSse();
   }
 
   function initRepModal() {
@@ -1989,7 +2093,16 @@
       idsContainer.appendChild(hidden);
       var chip = document.createElement('span');
       chip.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm bg-[#1a252f]/10 text-[#1a252f]';
-      chip.innerHTML = '<span>' + (name.replace(/</g, '&lt;')) + '</span><button type="button" class="text-slate-400 hover:text-red-600" data-tag-id="' + id + '" aria-label="' + getLang('remove', 'Kaldır') + '"><i class="fa-solid fa-times text-xs"></i></button>';
+      var chipText = document.createElement('span');
+      chipText.textContent = name;
+      var chipBtn = document.createElement('button');
+      chipBtn.type = 'button';
+      chipBtn.className = 'text-slate-400 hover:text-red-600';
+      chipBtn.dataset.tagId = String(id);
+      chipBtn.setAttribute('aria-label', getLang('remove', 'Kaldır'));
+      chipBtn.innerHTML = '<i class="fa-solid fa-times text-xs" aria-hidden="true"></i>';
+      chip.appendChild(chipText);
+      chip.appendChild(chipBtn);
       chipsEl.appendChild(chip);
       chip.querySelector('button').addEventListener('click', function () {
         selectedIds = selectedIds.filter(function (x) { return x !== id; });
@@ -2020,7 +2133,7 @@
       }
       if (selectedIds.length >= MAX_TOPIC_TAGS) {
         if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast('En fazla ' + MAX_TOPIC_TAGS + ' etiket ekleyebilirsiniz.', 'error');
-        else alert('En fazla ' + MAX_TOPIC_TAGS + ' etiket ekleyebilirsiniz.');
+        else mfbbNotify(getLang('max_tags', 'En fazla :count etiket ekleyebilirsiniz.').replace(':count', MAX_TOPIC_TAGS));
         if (done) done();
         return;
       }
@@ -2043,13 +2156,13 @@
           } else {
             var msg = (res.json && res.json.error) ? res.json.error : 'Etiket eklenemedi.';
             if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(msg, 'error');
-            else alert(msg);
+            else mfbbNotify(msg);
           }
           if (done) done();
         })
         .catch(function () {
           if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(getLang('connection_error', 'Bağlantı hatası.'), 'error');
-          else alert(getLang('connection_error', 'Bağlantı hatası.'));
+          else mfbbNotify(getLang('connection_error', 'Bağlantı hatası.'));
           if (done) done();
         });
     }
@@ -2270,7 +2383,7 @@
             .then(function (res) {
               if (res.error) {
                 if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(res.error, 'error');
-                else alert(res.error);
+                else mfbbNotify(res.error);
                 return;
               }
               var id = res.id;
@@ -2293,7 +2406,7 @@
             })
             .catch(function () {
               if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(getLang('upload_failed', 'Yükleme başarısız.'), 'error');
-              else alert(getLang('upload_failed', 'Yükleme başarısız.'));
+              else mfbbNotify(getLang('upload_failed', 'Yükleme başarısız.'));
             });
         })(files[i]);
       }
@@ -2324,7 +2437,7 @@
             .then(function (res) {
               if (res.error) {
                 if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(res.error, 'error');
-                else alert(res.error);
+                else mfbbNotify(res.error);
                 return;
               }
               var id = res.id;
@@ -2347,7 +2460,7 @@
             })
             .catch(function () {
               if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(getLang('upload_failed', 'Yükleme başarısız.'), 'error');
-              else alert(getLang('upload_failed', 'Yükleme başarısız.'));
+              else mfbbNotify(getLang('upload_failed', 'Yükleme başarısız.'));
             });
         })(files[i]);
       }
@@ -2367,10 +2480,10 @@
             if (res.ok && res.json.success) {
               form.closest('.inline-flex').remove();
             } else {
-              alert(res.json.error || 'Silinemedi.');
+              mfbbNotify(res.json.error || getLang('operation_failed', 'Silinemedi.'));
             }
           })
-          .catch(function () { alert(getLang('error_occurred', 'Bir hata oluştu.')); });
+          .catch(function () { mfbbNotify(getLang('error_occurred', 'Bir hata oluştu.')); });
       });
     });
   }
@@ -2417,139 +2530,84 @@
     }
 
     /* --- Tab switching --- */
-    var activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-primary', 'border-slate-300', 'dark:border-slate-700', 'border-b-white', 'dark:border-b-slate-900', 'active-tab-style'];
-    var inactiveClasses = ['bg-slate-100', 'dark:bg-slate-800', 'text-slate-500', 'dark:text-slate-400', 'border-transparent', 'hover:bg-slate-200', 'dark:hover:bg-slate-700', 'inactive-tab-style'];
+    var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.portal-tab-btn'));
 
-    document.querySelectorAll('.portal-tab-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var tab = this.getAttribute('data-tab');
-        document.querySelectorAll('.portal-tab-btn').forEach(function (b) {
-          var isActive = b.getAttribute('data-tab') === tab;
-          b.setAttribute('data-active', isActive ? 'true' : 'false');
-          if (isActive) {
-            b.classList.remove(...inactiveClasses);
-            b.classList.add(...activeClasses);
-            b.style.marginBottom = '-1px';
-          } else {
-            b.classList.remove(...activeClasses);
-            b.classList.add(...inactiveClasses);
-            b.style.marginBottom = '0';
-          }
-        });
-        document.querySelectorAll('.portal-tab-panel').forEach(function (p) {
-          p.classList.toggle('hidden', p.getAttribute('data-tab') !== tab);
-        });
-        var lmBtn = document.querySelector('.portal-load-more-btn');
-        if (lmBtn) lmBtn.setAttribute('data-tab', tab);
+    function selectTab(btn, focus) {
+      var tab = btn.getAttribute('data-tab');
+      tabBtns.forEach(function (b) {
+        var isActive = b === btn;
+        b.setAttribute('data-active', isActive ? 'true' : 'false');
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        b.tabIndex = isActive ? 0 : -1;
+      });
+      document.querySelectorAll('.portal-tab-panel').forEach(function (p) {
+        p.classList.toggle('hidden', p.getAttribute('data-tab') !== tab);
+      });
+      var lmBtn = document.querySelector('.portal-load-more-btn');
+      if (lmBtn) lmBtn.setAttribute('data-tab', tab);
+      if (focus) btn.focus();
+    }
+
+    tabBtns.forEach(function (btn, i) {
+      btn.addEventListener('click', function () { selectTab(btn, false); });
+      btn.addEventListener('keydown', function (e) {
+        var n = null;
+        if (e.key === 'ArrowRight') n = tabBtns[(i + 1) % tabBtns.length];
+        else if (e.key === 'ArrowLeft') n = tabBtns[(i - 1 + tabBtns.length) % tabBtns.length];
+        else if (e.key === 'Home') n = tabBtns[0];
+        else if (e.key === 'End') n = tabBtns[tabBtns.length - 1];
+        if (n) { e.preventDefault(); selectTab(n, true); }
       });
     });
-
-    /* ui-avatars için baş harfler (kullanıcı adının ilk 1–2 karakteri) */
-    function avatarInitialsForUrl(name) {
-      var s = (name || 'User').trim();
-      if (!s) return 'User';
-      if (s.length === 1) return s.toUpperCase();
-      return (s.charAt(0) + ' ' + s.charAt(1)).toUpperCase();
-    }
 
     /* --- Build row HTML for topic tabs --- */
     function buildTopicRow(item, tab) {
       var tds = '';
+      var ago = timeAgo(item.last_post_at || item.created_at);
       cols.forEach(function (col) {
         if (col === 'title') {
           var title = truncate(item.title, topicTitleLimit);
-          var avatarHtml = showTopicIcon ? '<img src="' + (item.author_avatar_url || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(avatarInitialsForUrl(item.username)) + '&size=32')) + '" alt="" width="28" height="28" class="rounded-full object-cover flex-shrink-0 border border-gray-200" style="width:28px;height:28px;min-width:28px">' : '';
-          var timeStr = tab === 'newest_topics' ? timeAgo(item.created_at) : '';
-          var metaHtml = '<span class="text-xs text-gray-400">' + esc(item.username || '') + (timeStr ? ' · ' + timeStr : '') + '</span>';
-          tds += '<td class="px-3 md:px-4 py-2.5"><a href="' + url + '/topic/' + item.id + '" class="flex items-center gap-2 group">' + avatarHtml + '<div class="min-w-0"><span class="font-medium text-[#1a252f] group-hover:text-primary truncate text-sm block">' + esc(title) + '</span>' + metaHtml + '</div></a></td>';
+          var avatarHtml = showTopicIcon ? '<img src="' + (item.author_avatar_url || mfbbAvatarFallback(item.username)) + '" alt="" width="32" height="32" loading="lazy" class="so-avatar">' : '';
+          var meta = esc(item.username || '') + (ago ? ' · ' + esc(ago) : '') + '<span class="sm:hidden"> · ' + (item.reply_count || 0) + ' <i class="fa-regular fa-comment" aria-hidden="true"></i></span>';
+          tds += '<td class="so-main"><a href="' + url + '/topic/' + item.id + '" class="so-topic">' + avatarHtml + '<span class="so-text"><span class="so-name" title="' + esc(item.title || '') + '">' + esc(title) + '</span><span class="so-meta">' + meta + '</span></span></a></td>';
         } else if (col === 'replies_views') {
-          tds += '<td class="hidden sm:table-cell px-3 md:px-4 py-2.5 text-gray-600 text-sm">' + (item.reply_count || 0) + ' <span class="inline-block w-1 h-1 rounded-full bg-blue-400 mx-1"></span> ' + (item.view_count || 0) + '</td>';
+          tds += '<td class="hidden sm:table-cell so-num">' + (item.reply_count || 0) + ' / ' + (item.view_count || 0) + '</td>';
         } else if (col === 'last_reply') {
-          var lrHtml = '—';
-          if (item.last_post_username) {
-            lrHtml = '<span>' + esc(item.last_post_username) + '</span>';
-            if (item.last_post_at) lrHtml += '<br><span class="text-xs text-gray-400">' + timeAgo(item.last_post_at) + '</span>';
-          }
-          tds += '<td class="hidden md:table-cell px-3 md:px-4 py-2.5 text-gray-600 text-sm">' + lrHtml + '</td>';
+          tds += '<td class="hidden md:table-cell so-num so-muted">' + esc(ago || '—') + '</td>';
         } else if (col === 'category') {
-          tds += '<td class="hidden lg:table-cell px-3 md:px-4 py-2.5 text-gray-500 text-xs">' + esc(item.forum_name || '—') + '</td>';
+          tds += '<td class="hidden lg:table-cell so-end"><span class="so-chip">' + esc(item.forum_name || '—') + '</span></td>';
         }
       });
-      return '<tr class="hover:bg-gray-50/80 transition-colors">' + tds + '</tr>';
+      return '<tr>' + tds + '</tr>';
     }
 
-    /* --- Build comment row HTML --- */
-    function buildCommentRow(item) {
-      var topicPath = (item.topic_type === 'article') ? '/article/' + item.topic_id : '/topic/' + item.topic_id;
-      var anchor = item.post_num ? '#post-' + item.post_num : '';
-      var snip = String(item.body_html || item.body || '').replace(/<[^>]+>/g, '').substring(0, commentSnippetLimit);
-      if (snip.length >= commentSnippetLimit) snip += '…';
-      var tt = truncate(item.topic_title, topicTitleLimit);
-      var cAv = item.avatar_url || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(avatarInitialsForUrl(item.username)) + '&size=24');
-      var isArticle = item.topic_type === 'article';
-      var tAgo = timeAgo(item.created_at);
-      var topicIcon = isArticle ? 'fa-newspaper' : 'fa-message';
-      return '<a href="' + url + topicPath + anchor + '" class="flex items-center gap-2 px-3 md:px-5 py-2.5 hover:bg-gray-50/60 transition-colors group">'
-        + '<i class="fa-regular ' + topicIcon + ' text-xs text-gray-400 flex-shrink-0 hidden sm:inline"></i>'
-        + '<img src="' + cAv + '" alt="" title="' + esc(item.username) + '" width="22" height="22" class="rounded-full object-cover flex-shrink-0" style="width:22px;height:22px">'
-        + '<span class="text-sm font-medium text-gray-800 group-hover:text-primary transition-colors truncate" style="max-width:40%">' + esc(tt) + '</span>'
-        + '<span class="text-gray-300 flex-shrink-0 hidden sm:inline">›</span>'
-        + '<span class="text-sm text-gray-500 truncate min-w-0 hidden sm:inline">' + esc(snip) + '</span>'
-        + (tAgo ? '<span class="text-xs text-gray-400 flex-shrink-0 ml-auto whitespace-nowrap">' + esc(tAgo) + '</span>' : '')
-        + '</a>';
-    }
-
-    /* --- Build popular user row HTML --- */
+    /* --- Build popular user row HTML (tr) --- */
     function buildUserRow(item) {
-      var av = item.avatar_url || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(avatarInitialsForUrl(item.username)) + '&size=44');
-      var repPos = parseInt(item.reputation_positive || 0, 10);
-      var repNeg = parseInt(item.reputation_negative || 0, 10);
-      var repHtml = '';
-      if (repPos > 0 || repNeg > 0) {
-        repHtml = '<span class="inline-flex items-center gap-1.5">';
-        if (repPos > 0) repHtml += '<span class="text-green-600"><i class="fa-solid fa-thumbs-up text-[10px]"></i> ' + repPos + '</span>';
-        if (repNeg > 0) repHtml += '<span class="text-red-500"><i class="fa-solid fa-thumbs-down text-[10px]"></i> ' + repNeg + '</span>';
-        repHtml += '</span>';
-      }
-      var locHtml = item.location ? '<div class="text-xs text-gray-400 truncate"><i class="fa-solid fa-location-dot text-[10px] mr-1"></i>' + esc(item.location) + '</div>' : '';
-      var joinHtml = item.created_at ? '<span class="text-xs text-gray-400 flex-shrink-0">' + esc(String(item.created_at).substring(0, 10)) + '</span>' : '';
-      return '<a href="' + url + '/member/' + encodeURIComponent(item.username || '') + '" class="flex gap-4 px-5 py-4 hover:bg-gray-50/60 transition-colors group">'
-        + '<img src="' + av + '" alt="" width="44" height="44" class="rounded-full object-cover flex-shrink-0 border-2 border-gray-200" style="width:44px;height:44px">'
-        + '<div class="flex-1 min-w-0">'
-        + '<div class="flex items-center justify-between gap-2 mb-1.5"><span class="font-semibold text-sm text-gray-900 group-hover:text-primary transition-colors">' + esc(item.username) + '</span>' + joinHtml + '</div>'
-        + '<div class="flex items-center gap-4 text-xs text-gray-500 mb-1.5"><span><strong class="text-gray-700">' + (item.post_count || 0) + '</strong> mesaj</span><span><strong class="text-gray-700">' + (item.topic_count || 0) + '</strong> konu</span>' + repHtml + '</div>'
-        + locHtml
-        + '</div></a>';
+      var av = item.avatar_url || mfbbAvatarFallback(item.username);
+      var rep = parseInt(item.reputation_net != null ? item.reputation_net : (parseInt(item.reputation_positive || 0, 10) - parseInt(item.reputation_negative || 0, 10)), 10) || 0;
+      var repCls = rep > 0 ? 'so-pos' : (rep < 0 ? 'so-neg' : 'so-muted');
+      return '<tr>'
+        + '<td class="so-main"><a href="' + url + '/member/' + encodeURIComponent(item.username || '') + '" class="so-topic"><img src="' + av + '" alt="" width="32" height="32" loading="lazy" class="so-avatar"><span class="so-name">' + esc(item.username || '') + '</span></a></td>'
+        + '<td class="so-num"><span class="' + repCls + '">' + (rep > 0 ? '+' : '') + rep + '</span></td>'
+        + '<td class="hidden sm:table-cell so-num">' + (item.post_count || 0) + '</td>'
+        + '<td class="hidden sm:table-cell so-num">' + (item.topic_count || 0) + '</td>'
+        + '<td class="hidden md:table-cell so-end so-muted">' + esc(item.location || '-') + '</td>'
+        + '</tr>';
     }
 
     /* --- Render items into a panel body --- */
     function renderItems(body, items, tab, append) {
       if (!append) body.innerHTML = '';
-      var isTableBody = body.tagName === 'TBODY';
       if (items.length === 0 && !append) {
-        if (isTableBody) {
-          body.innerHTML = '<tr><td colspan="' + cols.length + '" class="px-4 py-8 text-center text-gray-500">' + (tab === 'latest_comments' ? getLang('no_comments', 'Henüz yorum yok.') : (tab === 'popular_users' ? getLang('no_data', 'Henüz veri yok.') : getLang('no_topics', 'Henüz konu yok.'))) + '</td></tr>';
-        } else {
-          body.innerHTML = '<div class="p-8 text-center text-gray-500 text-sm">' + (tab === 'latest_comments' ? getLang('no_comments', 'Henüz yorum yok.') : (tab === 'popular_users' ? getLang('no_data', 'Henüz veri yok.') : getLang('no_topics', 'Henüz konu yok.'))) + '</div>';
-        }
+        var msg = tab === 'popular_users' ? getLang('no_data', 'Henüz veri yok.') : getLang('no_topics', 'Henüz konu yok.');
+        body.innerHTML = '<tr><td colspan="5" class="so-empty">' + msg + '</td></tr>';
         return;
       }
+      var html = '';
       items.forEach(function (item) {
-        if (isTableBody && (tab === 'newest_topics' || tab === 'most_viewed' || tab === 'most_replied')) {
-          var tr = document.createElement('tr');
-          tr.className = 'hover:bg-gray-50/80 transition-colors';
-          tr.innerHTML = buildTopicRow(item, tab).replace(/^<tr[^>]*>/, '').replace(/<\/tr>$/, '');
-          body.appendChild(tr);
-        } else if (tab === 'latest_comments') {
-          var tmp = document.createElement('div');
-          tmp.innerHTML = buildCommentRow(item);
-          if (tmp.firstChild) body.appendChild(tmp.firstChild);
-        } else if (tab === 'popular_users') {
-          var tmp2 = document.createElement('div');
-          tmp2.innerHTML = buildUserRow(item);
-          if (tmp2.firstChild) body.appendChild(tmp2.firstChild);
-        }
+        html += tab === 'popular_users' ? buildUserRow(item) : buildTopicRow(item, tab);
       });
+      body.insertAdjacentHTML('beforeend', html);
     }
 
     /* --- AJAX: Fetch tab data from API --- */
@@ -2637,7 +2695,7 @@
     var container = getToastContainer();
     var el = document.createElement('article');
     el.className = 'mfbb-toast mfbb-toast--' + type;
-    el.setAttribute('role', 'status');
+    /* Duyuru, kapsayıcının aria-live="polite" alanı üzerinden yapılır (çift duyuruyu önlemek için role yok). */
 
     var icon = document.createElement('span');
     icon.className = 'mfbb-toast__icon';
@@ -2668,7 +2726,7 @@
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'mfbb-toast__close';
-    closeBtn.setAttribute('aria-label', 'Kapat');
+    closeBtn.setAttribute('aria-label', getLang('close', 'Kapat'));
     closeBtn.innerHTML = '&times;';
 
     el.appendChild(icon);
@@ -2682,7 +2740,8 @@
     });
 
     var startedAt = Date.now();
-    var duration = Math.max(1500, parseInt(options.duration || 3600, 10));
+    /* Hata iletileri daha uzun kalır (WCAG 2.2.1); odak toast içindeyken de süre durur. */
+    var duration = Math.max(1500, parseInt(options.duration || (type === 'error' ? 9000 : 3600), 10));
     var remaining = duration;
     var timer = null;
 
@@ -2724,6 +2783,8 @@
 
     el.addEventListener('mouseenter', pauseTimer);
     el.addEventListener('mouseleave', resumeTimer);
+    el.addEventListener('focusin', pauseTimer);
+    el.addEventListener('focusout', resumeTimer);
     scheduleRemove();
 
     return el;
@@ -2883,7 +2944,7 @@
               }
             } else {
               if (typeof window.MegaforBBToast === 'function') window.MegaforBBToast(res.json.error || getLang('operation_failed', 'İşlem başarısız.'), 'error');
-              else alert(res.json.error || getLang('operation_failed', 'İşlem başarısız.'));
+              else mfbbNotify(res.json.error || getLang('operation_failed', 'İşlem başarısız.'));
             }
           })
           .catch(function () {
@@ -3063,7 +3124,7 @@
         var checked = modal.querySelector('input[name="new_content_type"]:checked');
         var type = checked ? checked.value : '';
         if (!type) {
-          alert(getLang('select_content_type', 'İçerik türü seçin.'));
+          mfbbNotify(getLang('select_content_type', 'İçerik türü seçin.'));
           return;
         }
         var base = getBaseUrl();
@@ -3074,7 +3135,7 @@
         var forumSelect = document.getElementById('new-content-modal-forum');
         var slug = forumSelect ? forumSelect.value : '';
         if (!slug) {
-          alert(getLang('select_forum', 'Forum seçin.'));
+          mfbbNotify(getLang('select_forum', 'Forum seçin.'));
           return;
         }
         window.location.href = base + '/forum/' + encodeURIComponent(slug) + '/new-topic?type=' + encodeURIComponent(type);
@@ -3197,7 +3258,8 @@
           var absSrc = new URL(src, window.location.href).href;
           var exists = Array.prototype.some.call(document.scripts, function (s) {
             try {
-              return s.src && new URL(s.src, window.location.href).href === absSrc;
+              /* rootEl artık belgede: kendi (henüz çalışmamış) script'leri "yüklü" sayılmasın */
+              return !rootEl.contains(s) && s.src && new URL(s.src, window.location.href).href === absSrc;
             } catch (e) {
               return false;
             }
@@ -3226,12 +3288,13 @@
         if (urlObj.hash) {
           var anchorId = decodeURIComponent(urlObj.hash.slice(1));
           var anchorEl = document.getElementById(anchorId);
-          if (anchorEl) anchorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (anchorEl) anchorEl.scrollIntoView({ behavior: mfbbScrollBehavior(), block: 'start' });
           else window.scrollTo(0, 0);
         } else {
           window.scrollTo(0, 0);
         }
       }
+      if (!urlObj.hash && typeof window.mfbbAnnounceRoute === 'function') window.mfbbAnnounceRoute();
       /* document: window'a dispatch edilen olay document dinleyicilerine gitmez (Retro theme.js vb.) */
       var detail = { url: url };
       document.dispatchEvent(new CustomEvent('mfbb:soft-nav:loaded', { detail: detail }));
@@ -3278,6 +3341,26 @@
       });
     }
 
+    /**
+     * Üst menü #mfbb-page-container dışında olduğu için soft-nav'da yenilenmez; etkin sekme ilk açılan sayfada takılı kalıyordu.
+     * Sunucunun yeni sayfa için hesapladığı etkin işaretini (li sınıfı, aria-current) mevcut menüye kopyalar (Alpine durumu korunur).
+     */
+    function syncMainMenuActive(nextDoc) {
+      var cur = document.getElementById('main-menu-bar');
+      var nxt = nextDoc.getElementById('main-menu-bar');
+      if (!cur || !nxt) return;
+      var a = cur.querySelectorAll('li'), b = nxt.querySelectorAll('li');
+      if (a.length !== b.length) return;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i].className !== b[i].className) a[i].className = b[i].className;
+        var la = a[i].querySelector(':scope > a'), lb = b[i].querySelector(':scope > a');
+        if (la && lb) {
+          if (lb.hasAttribute('aria-current')) la.setAttribute('aria-current', lb.getAttribute('aria-current'));
+          else la.removeAttribute('aria-current');
+        }
+      }
+    }
+
     function swapPageFromHtml(html, finalUrl, opts) {
       var parser = new DOMParser();
       var nextDoc = parser.parseFromString(html, 'text/html');
@@ -3286,6 +3369,7 @@
       if (!nextRoot || !currentRoot) return false;
 
       mergeHeadStylesheetsFromParsedDoc(nextDoc, finalUrl);
+      syncMainMenuActive(nextDoc);
 
       if (nextDoc.title) document.title = nextDoc.title;
       if (nextDoc.documentElement && nextDoc.documentElement.lang) {
@@ -3488,7 +3572,7 @@
     (function retryEditors(attempt) {
       attempt = attempt || 0;
       if (attempt > 3) return;
-      if (window.MEGAFORBB_EDITOR === 'tinymce' || window.MEGAFORBB_EDITOR === 'ckeditor') return;
+      if (window.MEGAFORBB_EDITOR && window.MEGAFORBB_EDITOR !== 'toast_ui') return;
       var pending = document.querySelectorAll('textarea[data-editor]:not([data-toastui-inited])');
       if (pending.length === 0) return;
       var Editor = (window.toastui && window.toastui.Editor) || window.Editor;
@@ -3528,8 +3612,10 @@
     if (typeof window.MegaforBBInitTopicPostScrubber === 'function') {
       window.MegaforBBInitTopicPostScrubber();
     }
-    if (window.Prism && document.querySelector('.mfbb-code-block')) {
-      try { window.Prism.highlightAll(); } catch (e) { }
+    if (document.querySelector('.mfbb-code-block')) {
+      mfbbLoadLib('prism').then(function () {
+        if (window.Prism) { try { window.Prism.highlightAll(); } catch (e) { } }
+      });
     }
   }
 
@@ -3574,7 +3660,7 @@
     function createCard(html, x, y) {
       removeCard();
       var card = document.createElement('div');
-      card.className = 'hover-card absolute z-50 bg-white dark:bg-slate-800 shadow-xl rounded-lg border border-slate-200 dark:border-slate-700 p-4 w-72 text-sm text-slate-700 dark:text-slate-300 pointer-events-none transition-opacity duration-200 opacity-0';
+      card.className = 'hover-card absolute z-50 bg-white shadow-xl rounded-lg border border-slate-200 p-4 w-72 text-sm text-slate-700 pointer-events-none transition-opacity duration-200 opacity-0';
       card.innerHTML = html;
       document.body.appendChild(card);
 
@@ -3648,14 +3734,14 @@
               html = '<div class="flex items-start gap-4">' +
                 '<img src="' + data.avatar_url + '" class="w-12 h-12 rounded-full object-cover shrink-0">' +
                 '<div>' +
-                '<div class="font-bold text-slate-900 dark:text-white flex items-center gap-2">' + data.username + roleBadge + '</div>' +
+                '<div class="font-bold text-slate-900 flex items-center gap-2">' + data.username + roleBadge + '</div>' +
                 '<div class="text-xs mt-1 text-slate-500"><i class="fas fa-calendar-alt w-4"></i> ' + getLang('joined_at', ':date katıldı').replace(':date', data.joined_at) + '</div>' +
                 '<div class="text-xs mt-1 text-slate-500"><i class="fas fa-comment w-4"></i> ' + data.post_count + ' mesaj</div>' +
                 '</div></div>';
             } else {
               html = '<div class="flex items-start gap-3 mb-2">' +
                 '<img src="' + data.avatar_url + '" class="w-8 h-8 rounded-full object-cover shrink-0">' +
-                '<div><div class="font-bold text-slate-900 dark:text-white text-sm">' + data.username + '</div>' +
+                '<div><div class="font-bold text-slate-900 text-sm">' + data.username + '</div>' +
                 '<div class="text-xs text-slate-500">' + data.created_at + '</div></div></div>' +
                 '<div class="text-xs font-semibold text-primary mb-1 truncate">' + data.topic_title + '</div>' +
                 '<div class="text-sm line-clamp-3">' + data.snippet + '</div>';
@@ -3679,6 +3765,135 @@
       }
     });
   }
+
+
+  // -- Dialog erişilebilirliği (odak tuzağı, Esc, odak geri dönüşü) ------
+  // [role="dialog"] öğeleri görünür olduğunda: ilk odaklanabilir öğeye odak, Tab tuzağı, Esc ile kapatma
+  // ([data-dialog-close] düğmesi tıklanır; yoksa 'hidden' sınıfı eklenir), kapanınca önceki odağa dönüş.
+  // data-dialog-managed taşıyan diyaloglar (ör. @mention seçici) kendi klavye yönetimini yapar; atlanır.
+  (function () {
+    var state = new WeakMap();
+    var openStack = [];
+    var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+    function visible(el) {
+      return !!(el && el.getClientRects && el.getClientRects().length) && !el.classList.contains('hidden');
+    }
+    function focusables(dlg) {
+      return Array.prototype.filter.call(dlg.querySelectorAll(FOCUSABLE), function (n) {
+        return n.getClientRects().length > 0 && n.getAttribute('aria-hidden') !== 'true';
+      });
+    }
+    function onOpen(dlg) {
+      if (state.get(dlg)) return;
+      state.set(dlg, { prev: document.activeElement });
+      openStack.push(dlg);
+      if (!dlg.hasAttribute('tabindex')) dlg.setAttribute('tabindex', '-1');
+      var f = focusables(dlg);
+      var target = dlg.querySelector('[autofocus]') || f.filter(function (n) { return !n.hasAttribute('data-dialog-close'); })[0] || f[0] || dlg;
+      setTimeout(function () { try { target.focus(); } catch (e) {} }, 30);
+    }
+    function onClose(dlg) {
+      var st = state.get(dlg);
+      if (!st) return;
+      state.delete(dlg);
+      openStack = openStack.filter(function (d) { return d !== dlg; });
+      var prev = st.prev;
+      if (prev && prev !== document.body && document.contains(prev)) {
+        setTimeout(function () { try { prev.focus(); } catch (e) {} }, 0);
+      }
+    }
+    function check(dlg) {
+      if (!dlg || dlg.hasAttribute('data-dialog-managed')) return;
+      if (visible(dlg)) onOpen(dlg); else onClose(dlg);
+    }
+    function scan(root) {
+      var list = [];
+      if (root.matches && root.matches('[role="dialog"]')) list.push(root);
+      if (root.querySelectorAll) Array.prototype.push.apply(list, root.querySelectorAll('[role="dialog"]'));
+      list.forEach(check);
+    }
+    var mo = new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        var t = m.target;
+        if (!t || t.nodeType !== 1) return;
+        if (m.type === 'childList') { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) scan(n); }); return; }
+        if (t.matches('[role="dialog"]')) { check(t); return; }
+        if (t.hasAttribute('aria-hidden') || /modal|dialog/i.test((t.id || '') + ' ' + (typeof t.className === 'string' ? t.className : ''))) {
+          var d = t.querySelector('[role="dialog"]');
+          if (d) check(d);
+        }
+      });
+    });
+    function start() {
+      mo.observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['class', 'style', 'aria-hidden'] });
+      scan(document.body);
+    }
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+
+    document.addEventListener('keydown', function (e) {
+      if (!openStack.length) return;
+      var dlg = openStack[openStack.length - 1];
+      if (!visible(dlg)) { onClose(dlg); return; }
+      if (e.key === 'Escape') {
+        var closer = dlg.querySelector('[data-dialog-close]');
+        e.stopPropagation();
+        if (closer) closer.click(); else dlg.classList.add('hidden');
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      var f = focusables(dlg);
+      if (!f.length) { e.preventDefault(); dlg.focus(); return; }
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    }, true);
+  })();
+  // -- / Dialog erişilebilirliği ----------------------------------------
+
+  // -- Soft-nav sonrası odak + ekran okuyucu duyurusu -------------------
+  window.mfbbAnnounceRoute = function () {
+    var main = document.getElementById('main-content');
+    var live = document.getElementById('mfbb-route-announcer');
+    if (!live) {
+      live = document.createElement('div');
+      live.id = 'mfbb-route-announcer';
+      live.className = 'sr-only';
+      live.setAttribute('role', 'status');
+      live.setAttribute('aria-live', 'polite');
+      document.body.appendChild(live);
+    }
+    live.textContent = document.title || '';
+    if (main) {
+      var h1 = main.querySelector('h1');
+      var target = h1 || main;
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    }
+  };
+  // -- / Soft-nav -------------------------------------------------------
+
+  // -- Delege eylemler: data-confirm, data-action ---------------------------
+  // data-confirm="metin": form (submit) veya button/a (click) onaylanmazsa iptal edilir.
+  // data-action: scroll-top | scroll-bottom | open-new-content-modal (diğer görünümler bu adları kullanabilir).
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('button[data-confirm], a[data-confirm]');
+    if (c && !window.confirm(c.dataset.confirm)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    var a = e.target.closest && e.target.closest('[data-action]');
+    if (!a) return;
+    var act = a.dataset.action;
+    if (act === 'scroll-top') window.scrollTo({ top: 0, behavior: mfbbScrollBehavior() });
+    else if (act === 'scroll-bottom') window.scrollTo({ top: document.body.scrollHeight, behavior: mfbbScrollBehavior() });
+    else if (act === 'open-new-content-modal') document.dispatchEvent(new CustomEvent('open-new-content-modal'));
+  }, true);
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f && f.matches && f.matches('form[data-confirm]') && !window.confirm(f.dataset.confirm)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  }, true);
+  // -- / Delege eylemler -----------------------------------------------------
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', runAll);
@@ -3719,6 +3934,7 @@
       var fd = new FormData();
       fd.append('topic_id', topicId);
       fd.append('token', token);
+      fd.append('_token', bar.dataset.pingToken || '');
       fetch(pingUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
     }
 

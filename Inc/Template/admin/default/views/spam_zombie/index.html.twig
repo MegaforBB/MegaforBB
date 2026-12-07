@@ -59,12 +59,12 @@
                 <table class="table table-vcenter card-table">
                     <thead>
                         <tr>
-                            <th>{{ core_e(admin__('users.username')) }}</th>
-                            <th>{{ lang('admin.spam_zombie.email') }}</th>
-                            <th>{{ lang('admin.spam_zombie.role') }}</th>
-                            <th>{{ lang('admin.spam_zombie.last_activity') }}</th>
-                            <th>{{ lang('admin.spam_zombie.suspended_at') }}</th>
-                            <th class="w-1"></th>
+                            <th scope="col">{{ core_e(admin__('users.username')) }}</th>
+                            <th scope="col">{{ lang('admin.spam_zombie.email') }}</th>
+                            <th scope="col">{{ lang('admin.spam_zombie.role') }}</th>
+                            <th scope="col">{{ lang('admin.spam_zombie.last_activity') }}</th>
+                            <th scope="col">{{ lang('admin.spam_zombie.suspended_at') }}</th>
+                            <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                         </tr>
                     </thead>
                     <tbody>

@@ -63,7 +63,7 @@
           {% if u.is_banned|default(false) %}
           <span class="ips-profile__banned">{{ core__('member.banned_badge') }}</span>
           {% endif %}
-          <h1 class="ips-profile__username" style="color: {{ core_e(roleColor) }};">{{ core_e(u.username) }}</h1>
+          <h1 class="ips-profile__username" style="--rc: {{ core_e(roleColor) }};">{{ core_e(u.username) }}</h1>
           {% if u.custom_title is not empty %}
           <p class="ips-profile__title">{{ core_e(u.custom_title) }}</p>
           {% endif %}
@@ -72,7 +72,7 @@
           {% endif %}
           <ul class="ips-profile__badges">
             {% if u.role_name is not empty %}
-            <li><span class="ips-profile-group-badge" style="background-color: {{ core_e(roleColor) }};">{{ core_e(u.role_name) }}</span></li>
+            <li><span class="ips-profile-group-badge" style="--rc: {{ core_e(roleColor) }};">{{ core_e(u.role_name) }}</span></li>
             {% endif %}
             {% if rewardLevel %}
             <li>
@@ -94,8 +94,8 @@
         {% elseif user and showFullProfile %}
           <a href="{{ core_url('conversations/new/' ~ u.username|e('url')) }}" class="ips-profile__action-btn ips-profile__action-btn--primary"><i class="fa-regular fa-envelope"></i> {{ core__('member.send_message') }}</a>
           {% if reputationEnabled %}
-            <button type="button" class="give-rep-btn ips-profile__action-btn ips-profile__action-btn--rep-up" data-username="{{ core_e(u.username) }}" data-value="1" title="+ Rep"><i class="fa-solid fa-thumbs-up"></i></button>
-            <button type="button" class="give-rep-btn ips-profile__action-btn ips-profile__action-btn--rep-down" data-username="{{ core_e(u.username) }}" data-value="-1" title="− Rep"><i class="fa-solid fa-thumbs-down"></i></button>
+            <button type="button" class="give-rep-btn ips-profile__action-btn ips-profile__action-btn--rep-up" data-username="{{ core_e(u.username) }}" data-value="1" title="{{ lang('front.common.rep_plus')|e('html_attr') }}"><i class="fa-solid fa-thumbs-up"></i></button>
+            <button type="button" class="give-rep-btn ips-profile__action-btn ips-profile__action-btn--rep-down" data-username="{{ core_e(u.username) }}" data-value="-1" title="{{ lang('front.common.rep_minus')|e('html_attr') }}"><i class="fa-solid fa-thumbs-down"></i></button>
           {% endif %}
           <form method="post" action="{{ core_url('member/' ~ member_url_path(u) ~ '/block') }}" class="inline">
             <input type="hidden" name="_token" value="{{ core_e(core_csrf_token('member_block')) }}">

@@ -12,7 +12,7 @@
             <div class="col-auto ms-auto d-print-none">
                 <div class="btn-list">
                     <a href="{{ core_url(adminPath ~ '/contact') }}" class="btn btn-secondary"><i class="ti ti-arrow-left me-1"></i> {{ lang('admin.contact.back') }}</a>
-                    <form action="{{ core_url(adminPath ~ '/contact/delete/' ~ message.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ lang('admin.common.confirm_delete') }}');">
+                    <form action="{{ core_url(adminPath ~ '/contact/delete/' ~ message.id) }}" method="POST" style="display:inline;" data-confirm="{{ lang('admin.common.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                         {{ core_csrf_field('admin_contact')|raw }}
                         <button type="submit" class="btn btn-danger"><i class="ti ti-trash me-1"></i> {{ lang('admin.common.delete') }}</button>
                     </form>

@@ -1,219 +1,104 @@
 {% extends 'base.html.twig' %}
 
-{% set listForJs = listForJs ?? [] %}
+{% set notifTabs = [['all','tab_all'],['likes','tab_likes'],['mentions','tab_mentions'],['replies','tab_replies'],['reputation','tab_reputation'],['quotes','tab_quotes'],['announcements','tab_announcements'],['reports','tab_reports'],['other','tab_other']] %}
+{% set stateTabs = [['all','filter_all'],['unread','filter_unread'],['read','filter_read']] %}
+{% set baseUrl = core_url('notifications') %}
 
 {% block content %}
-<script type="application/json" id="notifications-payload">{{ listForJs|json_encode|raw }}</script>
-<script>
-(function () {
-  var readOneBaseUrl = {{ (core_url('notifications/')|rtrim('/'))|json_encode|raw }};
-  function register() {
-    Alpine.data('notificationsPage', function () {
-      return {
-        list: [],
-        selected: null,
-        tab: 'all',
-        readOneBaseUrl: readOneBaseUrl,
-        get filteredList() {
-          if (this.tab === 'all') return this.list;
-          return this.list.filter(function (n) { return n.category === this.tab; }.bind(this));
-        },
-        setTab: function (t) {
-          this.tab = t;
-          var fl = this.filteredList;
-          var sel = this.selected;
-          var stillInList = sel && fl.some(function (n) { return n.id === sel.id; });
-          if (!stillInList) this.selected = fl.length > 0 ? fl[0] : null;
-        },
-        init: function () {
-          var raw = '[]';
-          var payloadEl = document.getElementById('notifications-payload');
-          if (payloadEl && payloadEl.textContent) raw = payloadEl.textContent.trim();
-          else if (this.$el) { var a = this.$el.getAttribute('data-list'); if (a) raw = a; }
-          try { this.list = JSON.parse(raw || '[]'); } catch (e) { this.list = []; }
-          var fl = this.filteredList;
-          if (fl.length > 0 && !this.selected) this.selected = fl[0];
-        },
-        select: function (n) { this.selected = n; },
-        readUrl: function (n) {
-          if (!n || !n.id) return '#';
-          return this.readOneBaseUrl + '/' + n.id + '/read';
-        },
-        dateLabel: function (n) {
-          return (n && n.created_at_label) ? n.created_at_label : '';
-        }
-      };
-    });
-  }
-  if (typeof window.Alpine !== 'undefined') register();
-  else document.addEventListener('alpine:init', register);
-})();
-</script>
+<style>
+.mfbb-nt{width:100%;max-width:100%;box-sizing:border-box;margin:0 auto}
+.mfbb-nt *{box-sizing:border-box}
+.mfbb-nt__bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:0 0 10px}
+.mfbb-nt__title{margin:0;font-size:18px;font-weight:700;color:var(--f14-text,#1a252f)}
+.mfbb-nt__sub{margin:2px 0 0;font-size:12px;color:var(--f14-muted,#6b7280)}
+.mfbb-nt__btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--f14-primary-dark,#1a252f);border-radius:4px;background:var(--f14-surface,#fff);color:var(--f14-text,#1a252f);font-size:13px;font-weight:600;cursor:pointer}
+.mfbb-nt__btn:hover{background:rgba(0,0,0,.05)}
+.mfbb-nt__tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.mfbb-nt__tab{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--f14-border-strong,#d1d5db);border-radius:4px;background:var(--f14-surface,#fff);color:var(--f14-text,#1a252f);font-size:12.5px;text-decoration:none}
+.mfbb-nt__tab:hover{background:rgba(0,0,0,.05)}
+.mfbb-nt__tab.is-on{background:var(--f14-primary,#1a252f);border-color:var(--f14-primary-dark,#1a252f);color:#fff;font-weight:700}
+.mfbb-nt__tab em{font-style:normal;font-size:11px;opacity:.75}
+.mfbb-nt__tabs--state{margin-bottom:12px}
+.mfbb-nt__list{list-style:none;margin:0;padding:0;border:1px solid var(--f14-border-strong,#d1d5db);border-radius:5px;overflow:hidden;background:var(--f14-surface,#fff)}
+.mfbb-nt__item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-top:1px solid var(--f14-border,#e5e7eb);color:inherit;text-decoration:none}
+.mfbb-nt__list li:first-child .mfbb-nt__item{border-top:0}
+.mfbb-nt__item:hover{background:rgba(0,0,0,.035)}
+.mfbb-nt__item.is-unread{background:rgba(59,130,246,.07)}
+.mfbb-nt__ico{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07);color:var(--f14-muted,#6b7280);font-size:13px}
+.is-unread .mfbb-nt__ico{background:var(--f14-primary,#1a252f);color:#fff}
+.mfbb-nt__txt{flex:1 1 auto;min-width:0}
+.mfbb-nt__msg{margin:0;font-size:13.5px;line-height:1.4;word-break:break-word;overflow-wrap:anywhere;color:var(--f14-text,#1a252f)}
+.is-unread .mfbb-nt__msg{font-weight:700}
+.mfbb-nt__date{margin:3px 0 0;font-size:11.5px;color:var(--f14-muted,#6b7280)}
+.mfbb-nt__new{flex:0 0 auto;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:9px;background:var(--f14-primary,#1a252f);color:#fff;margin-top:2px}
+.mfbb-nt__empty{padding:34px 12px;text-align:center;color:var(--f14-muted,#6b7280);font-size:13.5px}
+.mfbb-nt__pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:12px 0 0;font-size:13px}
+.mfbb-nt__pager a,.mfbb-nt__pager span{padding:5px 11px;border:1px solid var(--f14-border-strong,#d1d5db);border-radius:4px;background:var(--f14-surface,#fff);color:var(--f14-text,#1a252f);text-decoration:none}
+.mfbb-nt__pager a:hover{background:rgba(0,0,0,.05)}
+.mfbb-nt__pager .is-off{opacity:.45}
+.mfbb-nt__pager .is-info{border-color:transparent;background:transparent;color:var(--f14-muted,#6b7280)}
+</style>
 
-<div class="max-w-5xl mx-auto px-4 py-6 sm:py-8">
-  <nav class="mb-6" aria-label="Breadcrumb">
-    <ol class="flex items-center gap-2 text-sm text-gray-500">
-      <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-[#1a252f]/80 hover:underline">{{ core__('common.home') }}</a></li>
+<div class="mfbb-nt">
+  <nav class="mb-3" aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}">
+    <ol class="flex items-center gap-2 text-sm text-gray-600" style="list-style:none;margin:0 0 10px;padding:0;display:flex;gap:8px">
+      <li><a href="{{ core_url('') }}">{{ core__('common.home') }}</a></li>
       <li aria-hidden="true">/</li>
-      <li class="text-gray-600 font-medium" aria-current="page">{{ core__('notification.page_title') }}</li>
+      <li aria-current="page">{{ core__('notification.page_title') }}</li>
     </ol>
   </nav>
 
-  <div
-    class="notifications-page rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden"
-    x-data="notificationsPage()"
-    x-init="init()"
-  >
-    <header class="border-b border-gray-100 bg-gradient-to-b from-gray-50/80 to-white px-4 sm:px-6 py-5">
-      <div class="flex flex-col gap-4">
-        <div class="flex items-center gap-3">
-          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a252f] text-white shadow-sm">
-            <i class="fa-solid fa-bell text-lg"></i>
-          </span>
-          <div>
-            <h1 class="text-xl font-semibold text-[#1a252f]">{{ core__('notification.page_title') }}</h1>
-            <p class="text-sm text-gray-500 mt-0.5">Son 30 bildirim gösterilir</p>
-          </div>
-        </div>
-        <div class="flex flex-wrap gap-1.5" role="tablist">
-          <button type="button" role="tab" @click="setTab('all')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'all' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_all') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('likes')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'likes' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_likes') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('mentions')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'mentions' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_mentions') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('replies')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'replies' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_replies') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('reputation')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'reputation' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_reputation') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('quotes')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'quotes' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_quotes') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('announcements')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'announcements' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_announcements') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('reports')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'reports' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_reports') }}
-          </button>
-          <button type="button" role="tab" @click="setTab('other')"
-            class="px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="tab === 'other' ? 'bg-[#1a252f] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-[#1a252f]'">
-            {{ core__('notification.tab_other') }}
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <div class="flex flex-col lg:flex-row min-h-[420px]">
-      <aside class="w-full lg:w-[400px] flex-shrink-0 border-b lg:border-b-0 lg:border-r border-gray-100 flex flex-col bg-gray-50/40">
-        <div class="flex-1 overflow-y-auto min-h-[280px]">
-          <template x-if="list.length === 0">
-            <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
-              <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100 text-gray-400 mb-4">
-                <i class="fa-regular fa-bell-slash text-2xl"></i>
-              </span>
-              <p class="text-gray-500 font-medium">{{ core__('notification.none_yet') }}</p>
-              <p class="text-sm text-gray-400 mt-1">Yeni etkileşimler burada görünecek</p>
-            </div>
-          </template>
-          <template x-if="list.length > 0 && filteredList.length === 0">
-            <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
-              <span class="flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-gray-400 mb-3">
-                <i class="fa-regular fa-inbox text-xl"></i>
-              </span>
-              <p class="text-gray-500 text-sm">{{ core__('notification.none_in_tab') }}</p>
-            </div>
-          </template>
-          <ul class="divide-y divide-gray-100" x-show="list.length > 0 && filteredList.length > 0">
-            <template x-for="n in filteredList" :key="n.id">
-              <li>
-                <button
-                  type="button"
-                  class="w-full text-left flex items-start gap-3 px-4 py-3.5 border-0 bg-transparent cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1a252f]/20 rounded-none"
-                  :class="selected && selected.id === n.id ? 'bg-white border-l-4 border-[#1a252f] shadow-sm' : 'hover:bg-white/70 border-l-4 border-transparent'"
-                  @click="select(n)"
-                >
-                  <span
-                    class="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-xl text-[#1a252f]"
-                    :class="n.is_read ? 'bg-gray-200/80 text-gray-500' : 'bg-[#1a252f]/10'"
-                  >
-                    <i class="fa-solid fa-bell text-sm"></i>
-                  </span>
-                  <div class="min-w-0 flex-1">
-                    <p
-                      class="text-sm line-clamp-3 leading-snug"
-                      :class="n.is_read ? 'text-gray-600' : 'text-[#1a252f] font-medium'"
-                      x-text="n.detail || 'Bildirim'"
-                    ></p>
-                    <p class="text-xs text-gray-400 mt-1.5" x-text="dateLabel(n)"></p>
-                  </div>
-                  <span
-                    x-show="!n.is_read"
-                    class="flex-shrink-0 w-2.5 h-2.5 rounded-full bg-[#1a252f] mt-2"
-                  ></span>
-                  <i
-                    class="fa-solid fa-chevron-right text-gray-300 text-xs flex-shrink-0 mt-2"
-                    :class="selected && selected.id === n.id ? 'text-[#1a252f]/60' : ''"
-                  ></i>
-                </button>
-              </li>
-            </template>
-          </ul>
-        </div>
-      </aside>
-
-      <section class="flex-1 flex flex-col min-h-0 bg-white">
-        <template x-if="!selected">
-          <div class="flex-1 flex flex-col items-center justify-center p-8 lg:p-12 text-gray-400">
-            <span class="flex h-20 w-20 items-center justify-center rounded-2xl bg-gray-100 mb-4">
-              <i class="fa-regular fa-message text-3xl"></i>
-            </span>
-            <p class="text-gray-500 font-medium">Bir bildirim seçin</p>
-            <p class="text-sm text-gray-400 mt-1">Detayı görmek için soldan bir öğe seçin</p>
-          </div>
-        </template>
-        <template x-if="selected">
-          <div class="flex-1 flex flex-col p-6 sm:p-8 overflow-y-auto">
-            <div class="max-w-xl">
-              <p class="text-sm text-gray-500 mb-2" x-text="dateLabel(selected)"></p>
-              <div class="prose prose-sm max-w-none text-gray-800 leading-relaxed">
-                <p class="whitespace-pre-wrap" x-text="selected.detail || 'Bildirim'"></p>
-              </div>
-              <div class="mt-6 pt-6 border-t border-gray-100" x-show="selected.url">
-                <a
-                  :href="readUrl(selected)"
-                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1a252f] text-white text-sm font-medium hover:bg-[#1a252f]/90 transition-colors shadow-sm"
-                >
-                  <i class="fa-solid fa-arrow-right text-xs"></i>
-                  Görüntüle
-                </a>
-              </div>
-            </div>
-          </div>
-        </template>
-      </section>
+  <div class="mfbb-nt__bar">
+    <div>
+      <h1 class="mfbb-nt__title"><i class="fa-solid fa-bell" aria-hidden="true"></i> {{ core__('notification.page_title') }}</h1>
+      <p class="mfbb-nt__sub">{{ core__('notif.total')|replace({':n': total}) }}</p>
     </div>
+    <form method="post" action="{{ core_url('notifications/read-all') }}">
+      {{ core_csrf_field('notifications_read_all')|raw }}
+      <button type="submit" class="mfbb-nt__btn"><i class="fa-solid fa-check-double" aria-hidden="true"></i> {{ core__('notification.mark_all_read') }}</button>
+    </form>
   </div>
+
+  <div class="mfbb-nt__tabs" role="navigation" aria-label="{{ core__('notif.categories')|e('html_attr') }}">
+    {% for t in notifTabs %}
+      {% set cnt = tabCounts[t[0]] ?? 0 %}
+      {% if t[0] == 'all' or cnt > 0 or tab == t[0] %}
+      <a class="mfbb-nt__tab{{ tab == t[0] ? ' is-on' : '' }}" href="{{ baseUrl }}?tab={{ t[0] }}&amp;state={{ state }}"{{ tab == t[0] ? ' aria-current="true"' : '' }}>{{ core__('notification.' ~ t[1]) }} <em>{{ cnt }}</em></a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="mfbb-nt__tabs mfbb-nt__tabs--state">
+    {% for s in stateTabs %}
+      <a class="mfbb-nt__tab{{ state == s[0] ? ' is-on' : '' }}" href="{{ baseUrl }}?tab={{ tab }}&amp;state={{ s[0] }}"{{ state == s[0] ? ' aria-current="true"' : '' }}>{{ core__('notif.' ~ s[1]) }}</a>
+    {% endfor %}
+  </div>
+
+  {% if items|length == 0 %}
+    <div class="mfbb-nt__list"><div class="mfbb-nt__empty">{{ core__(total == 0 and tab == 'all' and state == 'all' ? 'notification.none_yet' : 'notification.none_in_tab') }}</div></div>
+  {% else %}
+    <ul class="mfbb-nt__list">
+      {% for n in items %}
+      <li>
+        <a class="mfbb-nt__item{{ n.is_read ? '' : ' is-unread' }}" href="{{ n.link }}">
+          <span class="mfbb-nt__ico" aria-hidden="true"><i class="fa-solid fa-bell"></i></span>
+          <div class="mfbb-nt__txt">
+            <p class="mfbb-nt__msg">{% if not n.is_read %}<span class="sr-only">{{ core__('a11y.unread_prefix') }} </span>{% endif %}{{ n.detail }}</p>
+            <p class="mfbb-nt__date">{{ n.date }}</p>
+          </div>
+          {% if not n.is_read %}<span class="mfbb-nt__new">{{ core__('notif.new_badge') }}</span>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% if pages > 1 %}
+    <div class="mfbb-nt__pager">
+      {% set q = '?tab=' ~ tab ~ '&amp;state=' ~ state %}
+      {% if page > 1 %}<a href="{{ baseUrl }}{{ q|raw }}&amp;page={{ page - 1 }}">&laquo; {{ core__('notif.prev') }}</a>{% else %}<span class="is-off">&laquo; {{ core__('notif.prev') }}</span>{% endif %}
+      <span class="is-info">{{ core__('notif.page_of')|replace({':page': page, ':pages': pages}) }}</span>
+      {% if page < pages %}<a href="{{ baseUrl }}{{ q|raw }}&amp;page={{ page + 1 }}">{{ core__('notif.next') }} &raquo;</a>{% else %}<span class="is-off">{{ core__('notif.next') }} &raquo;</span>{% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
 </div>
 {% endblock %}

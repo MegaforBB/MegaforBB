@@ -4,10 +4,10 @@
 {% set viewersUrl = core_url('member/' ~ member_url_path(u) ~ '/viewers') %}
 <div id="profile-viewers-modal" class="ips-profile-modal hidden" aria-hidden="true">
   <div class="ips-profile-modal__backdrop" data-profile-modal-close></div>
-  <div class="ips-profile-modal__dialog" role="dialog" aria-labelledby="profile-viewers-title">
+  <div class="ips-profile-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="profile-viewers-title">
     <header class="ips-profile-modal__head">
       <h3 id="profile-viewers-title"><i class="fa-solid fa-eye"></i> {{ core__('member.profile_viewers_title') }}</h3>
-      <button type="button" class="ips-profile-modal__close" data-profile-modal-close aria-label="{{ core__('common.close') }}"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" class="ips-profile-modal__close" data-profile-modal-close data-dialog-close aria-label="{{ core__('common.close') }}"><i class="fa-solid fa-xmark"></i></button>
     </header>
     <div class="ips-profile-modal__summary" id="profile-viewers-summary"></div>
     <div class="ips-profile-modal__body" id="profile-viewers-list"

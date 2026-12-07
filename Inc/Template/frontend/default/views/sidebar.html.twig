@@ -14,7 +14,7 @@
       <aside class="w-full lg:w-80 lg:shrink-0 space-y-4">
         {% if user %}
         <div class="mb-4">
-          <button type="button" onclick="document.dispatchEvent(new CustomEvent('open-new-content-modal'))" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl shadow-sm transition-colors">
+          <button type="button" data-action="open-new-content-modal" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl shadow-sm transition-colors">
             <i class="fa-solid fa-plus"></i>
             {{ core__('common.new_create') }}
           </button>

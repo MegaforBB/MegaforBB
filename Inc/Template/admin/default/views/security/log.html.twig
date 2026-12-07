@@ -7,15 +7,15 @@
         <div class="row g-2 align-items-center">
             <div class="col">
                 <h2 class="page-title">{{ lang('admin.security_log.title') }}</h2>
-                <div class="text-muted mt-1">Son {{ retentionDays }} {{ lang('admin.security.days') }}. {{ lang('admin.security_log.description') }}</div>
+                <div class="text-muted mt-1">{{ lang('admin.security_log.last_days', {count: retentionDays})|e }} {{ lang('admin.security_log.description') }}</div>
             </div>
             <div class="col-auto d-flex flex-wrap gap-2">
                 <a href="{{ core_url(adminPath ~ '/security') }}" class="btn btn-outline-primary">{{ lang('admin.analytics.back_security') }}</a>
-                <form action="{{ core_url(adminPath ~ '/security/log/purge') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.security_log.purge_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/security/log/purge') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.security_log.purge_confirm')|e('html_attr') }}" data-confirm-type="danger">
                     {{ core_csrf_field('admin_security')|raw }}
                     <button type="submit" class="btn btn-outline-warning">{{ lang('admin.security_log.purge_btn') }}</button>
                 </form>
-                <form action="{{ core_url(adminPath ~ '/security/log/delete-all') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.security_log.delete_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/security/log/delete-all') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.security_log.delete_confirm')|e('html_attr') }}" data-confirm-type="typed" data-confirm-word="delete">
                     {{ core_csrf_field('admin_security')|raw }}
                     <button type="submit" class="btn btn-danger">{{ lang('admin.security_log.delete_all_btn') }}</button>
                 </form>
@@ -38,12 +38,12 @@
                     <table class="table table-vcenter table-hover card-table">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.security_log.date') }}</th>
-                                <th>{{ lang('admin.security_log.event') }}</th>
-                                <th>{{ lang('admin.security_log.user') }}</th>
-                                <th>IP</th>
-                                <th>{{ lang('admin.security_log.detail') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.security_log.date') }}</th>
+                                <th scope="col">{{ lang('admin.security_log.event') }}</th>
+                                <th scope="col">{{ lang('admin.security_log.user') }}</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">{{ lang('admin.security_log.detail') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -92,7 +92,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script type="application/json" id="security-log-entries">{% if entries_json is defined %}{{ entries_json|raw }}{% else %}[]{% endif %}</script>
+<script type="application/json" id="security-log-entries">{% if entries_json is defined %}{{ entries_json|replace({'<': '\\u003C', '>': '\\u003E', '&': '\\u0026'})|raw }}{% else %}[]{% endif %}</script>
 <script>
 (function(){
     var el = document.getElementById('security-log-entries');
