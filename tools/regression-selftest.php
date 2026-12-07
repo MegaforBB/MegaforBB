@@ -1,0 +1,127 @@
+<?php
+
+/**
+ * Regresyon öz sınaması (CLI). Sunucu ya da MySQL gerekmez (bellek içi SQLite).
+ *
+ *   php -d extension=pdo_sqlite -d extension=mbstring tools/regression-selftest.php
+ */
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit("CLI only\n");
+}
+
+$base = dirname(__DIR__);
+define('MEGAFORBB_BASE_PATH', $base);
+require $base . '/Forecor/Core/env.php';
+require $base . '/Library/vendor/autoload.php';
+
+use App\Core\TemplateEngine;
+use Illuminate\Database\Capsule\Manager as DB;
+
+$fail = 0;
+$t = static function (string $name, bool $ok, string $got = '') use (&$fail): void {
+    echo ($ok ? '  ok   ' : '  FAIL ') . $name . ($ok || $got === '' ? '' : "  -> {$got}") . "\n";
+    $fail += $ok ? 0 : 1;
+};
+
+$db = new DB();
+$db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+$db->setAsGlobal();
+$db->bootEloquent();
+// şablon motoru etkin tema ve eklentileri ayarlardan okur
+DB::schema()->create('settings', function ($c) {
+    $c->string('key');
+    $c->text('value')->nullable();
+});
+
+// --- 1) url_encode: Twig'in yerleşiği gibi hem metin hem dizi (sorgu dizesi) kabul etmeli
+echo "url_encode filtresi\n";
+$render = static function (string $tpl) use ($base): string {
+    try {
+        $twig = (new TemplateEngine($base, 'admin'))->getTwig();
+
+        return $twig->createTemplate($tpl)->render([]);
+    } catch (\Throwable $e) {
+        return 'HATA: ' . $e->getMessage();
+    }
+};
+$out = $render("{% autoescape false %}{{ {q: 'a b', role: 0, page: 2}|url_encode }}{% endautoescape %}");
+$t('dizi sorgu dizesine çevrilir (kullanıcılar sayfalaması)', $out === 'q=a%20b&role=0&page=2', $out);
+$out = $render("{% autoescape false %}{{ 'a b/c'|url_encode }}{% endautoescape %}");
+$t('metin eskisi gibi kodlanır', $out === 'a%20b%2Fc', $out);
+$out = $render('[{{ missing|url_encode }}]');
+$t('null boş döner', $out === '[]', $out);
+
+try {
+    $out = (new TemplateEngine($base, 'admin'))->getTwig()->render('users/_pager.html.twig', [
+        'adminPath' => 'admin', 'page' => 2, 'pages' => 3, 'f' => ['q' => 'ali', 'role' => 0, 'status' => '', 'per' => 50],
+    ]);
+} catch (\Throwable $e) {
+    $out = 'HATA: ' . $e->getMessage();
+}
+$t('kullanıcılar sayfalayıcısı önceki/sonraki bağlantısını üretir', str_contains($out, 'per=50&amp;page=1') && str_contains($out, 'per=50&amp;page=3'), $out);
+
+// --- 2)"son kayıt olan üye": en büyük id değil, en yeni kayıt tarihi
+echo "son kayıt olan üye\n";
+DB::schema()->create('users', function ($c) {
+    $c->increments('id');
+    $c->string('username');
+    $c->integer('is_banned')->default(0);
+    $c->integer('is_suspended')->default(0);
+    $c->dateTime('closed_at')->nullable();
+    $c->dateTime('email_verified_at')->nullable();
+    $c->dateTime('created_at')->nullable();
+    $c->dateTime('deleted_at')->nullable();
+});
+foreach (['topics', 'posts'] as $table) {
+    DB::schema()->create($table, function ($c) {
+        $c->increments('id');
+        $c->integer('topic_id')->nullable();
+        $c->dateTime('deleted_at')->nullable();
+    });
+}
+DB::schema()->create('forum_stats', function ($c) {
+    $c->integer('id');
+    $c->integer('total_topics')->default(0);
+    $c->integer('total_posts')->default(0);
+    $c->integer('total_members')->default(0);
+    $c->integer('last_member_id')->nullable();
+    $c->string('last_member_username')->nullable();
+    $c->dateTime('updated_at')->nullable();
+});
+DB::table('users')->insert([
+    ['id' => 1, 'username' => 'yonetici', 'is_banned' => 0, 'created_at' => '2024-01-01 10:00:00'],
+    ['id' => 2, 'username' => 'yeni_uye', 'is_banned' => 0, 'created_at' => '2026-11-11 10:00:00'],
+    // dışarıdan aktarılan/birleştirilen hesap: id büyük, kayıt tarihi eski
+    ['id' => 900, 'username' => 'aktarilan_eski', 'is_banned' => 0, 'created_at' => '2024-05-05 10:00:00'],
+    ['id' => 901, 'username' => 'yasakli', 'is_banned' => 1, 'created_at' => '2026-12-01 10:00:00'],
+]);
+
+$app = new class () extends \Forecor\Core\Application {
+    public function __construct()
+    {
+    }
+
+    public function getSetting(string $key, $default = null)
+    {
+        return $default;
+    }
+};
+if (!function_exists('now')) {
+    function now()
+    {
+        return \Illuminate\Support\Carbon::now();
+    }
+}
+$stats = (new LayoutDataService($app))->recalculateForumStatsTotals();
+$t('en yeni kayıtlı aktif üye gösterilir', $stats['last_member_username'] === 'yeni_uye', (string) $stats['last_member_username']);
+DB::table('forum_stats')->where('id', 1)->update(['total_topics' => 1, 'total_posts' => 1]);
+$live = (string) (new LayoutDataService($app))->getStats()->last_member_username;
+$t('alt bilgi istatistiği de aynı üyeyi verir', $live === 'yeni_uye', $live);
+
+echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
+exit($fail === 0 ? 0 : 1);
+echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
+exit($fail === 0 ? 0 : 1);
