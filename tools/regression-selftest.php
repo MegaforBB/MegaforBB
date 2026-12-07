@@ -15,6 +15,7 @@ if (PHP_SAPI !== 'cli') {
 $base = dirname(__DIR__);
 define('MEGAFORBB_BASE_PATH', $base);
 require $base . '/Forecor/Core/env.php';
+require $base . '/Forecor/Core/helpers.php';
 require $base . '/Library/vendor/autoload.php';
 
 use App\Core\TemplateEngine;
@@ -99,6 +100,11 @@ DB::table('users')->insert([
     ['id' => 900, 'username' => 'aktarilan_eski', 'is_banned' => 0, 'created_at' => '2024-05-05 10:00:00'],
     ['id' => 901, 'username' => 'yasakli', 'is_banned' => 1, 'created_at' => '2026-12-01 10:00:00'],
 ]);
+DB::table('users')->where('id', '!=', 2)->update(['email_verified_at' => '2024-01-01 00:00:00']);
+// 'yeni_uye' e-postasını henüz doğrulamadı ama kayıtlı; kapatılan hesap ise sayılmaz
+DB::table('users')->insert(['id' => 902, 'username' => 'kapatilan', 'closed_at' => '2026-12-02 00:00:00', 'created_at' => '2026-12-02 00:00:00']);
+DB::table('topics')->insert([['id' => 1, 'deleted_at' => null], ['id' => 2, 'deleted_at' => '2026-01-01 00:00:00']]);
+DB::table('posts')->insert([['id' => 1, 'topic_id' => 1], ['id' => 2, 'topic_id' => 1], ['id' => 3, 'topic_id' => 2]]);
 
 $app = new class () extends \Forecor\Core\Application {
     public function __construct()
@@ -107,7 +113,8 @@ $app = new class () extends \Forecor\Core\Application {
 
     public function getSetting(string $key, $default = null)
     {
-        return $default;
+        // canlıdaki gibi: e-posta doğrulaması zorunlu
+        return $key === 'registration_require_email_verification' ? '1' : $default;
     }
 };
 if (!function_exists('now')) {
@@ -118,9 +125,21 @@ if (!function_exists('now')) {
 }
 $stats = (new LayoutDataService($app))->recalculateForumStatsTotals();
 $t('en yeni kayıtlı aktif üye gösterilir', $stats['last_member_username'] === 'yeni_uye', (string) $stats['last_member_username']);
-DB::table('forum_stats')->where('id', 1)->update(['total_topics' => 1, 'total_posts' => 1]);
-$live = (string) (new LayoutDataService($app))->getStats()->last_member_username;
-$t('alt bilgi istatistiği de aynı üyeyi verir', $live === 'yeni_uye', $live);
+// birikmeli sayaçlar kaymış olsa da alt bilgi gerçek tabloları göstermeli
+DB::table('forum_stats')->where('id', 1)->update(['total_topics' => 174, 'total_posts' => 296]);
+$live = (new LayoutDataService($app))->getStats();
+$t('alt bilgi üyesi de aynı', $live->last_member_username === 'yeni_uye', (string) $live->last_member_username);
+$t('üye sayısı yasaklı/kapatılmış dışındaki kayıtlı hesaplar (=3)', (int) $live->total_members === 3, (string) $live->total_members);
+$t('konu sayısı gerçek tablodan (=1)', (int) $live->total_topics === 1, (string) $live->total_topics);
+$t('mesaj sayısı gerçek tablodan (=2)', (int) $live->total_posts === 2, (string) $live->total_posts);
+
+// --- 3) kodlanmış Türkçe ad içeren bağlantı bozulmamalı (alt bilgi üye bağlantısı)
+echo "üye bağlantısı
+";
+$got = url_path_sanitize('member/' . rawurlencode('İbrahimsarac'));
+$t('%C4%B0brahimsarac -> member/ibrahimsarac', $got === 'member/ibrahimsarac', $got);
+$got = url_path_sanitize('member/' . rawurlencode('Şükrü Öz'));
+$t('boşluk ve Türkçe harfler slug olur', $got === 'member/sukru-oz', $got);
 
 echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
 exit($fail === 0 ? 0 : 1);

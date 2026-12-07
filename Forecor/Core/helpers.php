@@ -138,6 +138,10 @@ if (!function_exists('url_path_sanitize')) {
                 $out[] = $seg;
                 continue;
             }
+            // Şablonlar adı e('url') ile kodlayıp verir; çözülmezse '%C4%B0' -> 'c4b0' olarak slug'a karışır.
+            if (strpos($seg, '%') !== false) {
+                $seg = rawurldecode($seg);
+            }
             if (class_exists(\Forecor\Core\Str::class)) {
                 $seg = \Forecor\Core\Str::slug($seg);
             } else {
