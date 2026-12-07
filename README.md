@@ -1,12 +1,10 @@
 <p align="center">
-  <img src="megabb.png" alt="MegaforBB" width="600">
+  <img src="docs/banner.png" alt="MegaforBB" width="100%">
 </p>
-
-<h1 align="center">MegaforBB</h1>
 
 <p align="center">
   <strong>Powerful, Secure, and Fast Community Forum</strong><br>
-  An open-source community forum that combines a classic forum experience with modern enterprise-grade infrastructure.
+  A free, self-hosted community forum that combines a classic forum experience with modern enterprise-grade infrastructure.
 </p>
 
 <p align="center">
@@ -21,7 +19,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.12.14-blue" alt="Version 1.12.14">
   <img src="https://img.shields.io/badge/PHP-%3E%3D8.2-777BB4?logo=php&logoColor=white" alt="PHP 8.2+">
-  <img src="https://img.shields.io/badge/license-open%20source-green" alt="Open Source">
+  <img src="https://img.shields.io/badge/license-MegaforBB%201.0-35c5dc" alt="MegaforBB License 1.0">
 </p>
 
 ---
@@ -282,7 +280,7 @@ php tools/twig-lint.php
 
 ## Support & Contributing
 
-MegaforBB is completely **free and open source**.
+MegaforBB is **free**. See the license below.
 
 | | |
 |---|---|
@@ -291,6 +289,16 @@ MegaforBB is completely **free and open source**.
 | News | [megaforbb.org/news](https://www.megaforbb.org/news) |
 
 To contribute, open an issue first and send a pull request that closes it. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+---
+
+## License
+
+MegaforBB is free under the [MegaforBB License 1.0](LICENSE). In short:
+
+- The footer of your site must keep the visible, linked **MegaforBB** and **Megabre** credits.
+- The software itself may not be sold; paid hosting, installation and customization services are allowed.
+- Copies must keep the license and copyright notice.
 
 ---
 
