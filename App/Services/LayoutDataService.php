@@ -62,6 +62,12 @@ class LayoutDataService
         return $q;
     }
 
+    /** En son kayıt olandan eskiye. id sırası kayıt sırası değildir (aktarılan/birleştirilen hesaplar). */
+    private function newestMembers()
+    {
+        return $this->activeMembers()->orderByDesc('created_at')->orderByDesc('id');
+    }
+
     /** Ziyaretçi/bot penceresi: log her ziyaretçiyi saklama süresi başına BİR kez yazar; pencere bundan kısa olursa sayı yanıp söner. */
     private function presenceMinutes(): int
     {
@@ -263,7 +269,7 @@ class LayoutDataService
                     'total_topics' => $totalTopics,
                     'total_posts' => $totalPosts,
                     'total_members' => $totalMembers,
-                    'last_member_username' => $this->activeMembers()->orderByDesc('id')->value('username'),
+                    'last_member_username' => $this->newestMembers()->value('username'),
                 ];
             } catch (\Throwable $e) {
                 return $default;
@@ -292,7 +298,7 @@ class LayoutDataService
             ->whereNull('t.deleted_at')
             ->count();
         $totalMembers = (int) $this->activeMembers()->count();
-        $lastMember = $this->activeMembers()->orderByDesc('id')->first(['id', 'username']);
+        $lastMember = $this->newestMembers()->first(['id', 'username']);
         DB::table('forum_stats')->updateOrInsert(
             ['id' => 1],
             [
