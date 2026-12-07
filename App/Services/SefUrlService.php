@@ -175,7 +175,8 @@ class SefUrlService
         $urlKey = $user->url_key ?? null;
         switch ($this->getMode()) {
             case self::MODE_SLUG:
-                return $username !== '' ? $username : (string) $id;
+                // kodlanmış döner: '?', '#', '%' içeren eski adlar adresi bölmesin
+                return $username !== '' ? rawurlencode($username) : (string) $id;
             case self::MODE_RANDOM:
                 if ($urlKey !== null && $urlKey !== '') {
                     return $urlKey;

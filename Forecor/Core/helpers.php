@@ -130,6 +130,12 @@ if (!function_exists('url_path_sanitize')) {
             if ($seg === '') {
                 continue;
             }
+            // Kullanıcı adı başlık değil kimliktir: slug'lamak harf kaybettirir (ali_veli -> aliveli) ve profil bulunamaz.
+            $prefix = implode('/', $out);
+            if ($prefix === 'member' || $prefix === 'blog/yazar' || $prefix === 'idelist/user') {
+                $out[] = rawurlencode(rawurldecode($seg));
+                continue;
+            }
             if (ctype_digit($seg)) {
                 $out[] = $seg;
                 continue;
