@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Megabre/MegaforBB/refs/heads/main/megabb.png" alt="MegaforBB" width="600">
+  <img src="megabb.png" alt="MegaforBB" width="600">
 </p>
 
 <h1 align="center">MegaforBB</h1>
@@ -11,16 +11,30 @@
 
 <p align="center">
   <a href="https://www.megaforbb.org">Website</a> ·
-  <a href="https://github.com/Megabre/MegaforBB/releases">Download</a> ·
+  <a href="https://github.com/MegaforBB/MegaforBB/releases">Download</a> ·
   <a href="https://www.megaforbb.org/news">News</a> ·
-  <a href="https://github.com/Megabre/MegaforBB/issues">Report a Bug</a>
+  <a href="https://github.com/MegaforBB/themes">Themes</a> ·
+  <a href="https://github.com/MegaforBB/plugins">Plugins</a> ·
+  <a href="https://github.com/MegaforBB/MegaforBB/issues">Report a Bug</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.3-blue" alt="Version 1.1.3">
-  <img src="https://img.shields.io/badge/PHP-%3E%3D8.0-777BB4?logo=php&logoColor=white" alt="PHP 8.0+">
+  <img src="https://img.shields.io/badge/version-1.12.14-blue" alt="Version 1.12.14">
+  <img src="https://img.shields.io/badge/PHP-%3E%3D8.2-777BB4?logo=php&logoColor=white" alt="PHP 8.2+">
   <img src="https://img.shields.io/badge/license-open%20source-green" alt="Open Source">
 </p>
+
+---
+
+## Repositories
+
+| Repository | Contents |
+|---|---|
+| [MegaforBB/MegaforBB](https://github.com/MegaforBB/MegaforBB) | Core: kernel, application, admin panel and the `default` theme |
+| [MegaforBB/themes](https://github.com/MegaforBB/themes) | Additional frontend themes |
+| [MegaforBB/plugins](https://github.com/MegaforBB/plugins) | Plugins (Blog, SEO Pro, Showcase, Data Import and more) |
+
+The release download contains all three together.
 
 ---
 
@@ -31,8 +45,8 @@
 | Link | URL |
 |------|-----|
 | Website | [megaforbb.org](https://www.megaforbb.org) |
-| GitHub repository | [github.com/Megabre/MegaforBB](https://github.com/Megabre/MegaforBB) |
-| Downloads | [Releases](https://github.com/Megabre/MegaforBB/releases) |
+| GitHub repository | [github.com/MegaforBB/MegaforBB](https://github.com/MegaforBB/MegaforBB) |
+| Downloads | [Releases](https://github.com/MegaforBB/MegaforBB/releases) |
 | News & announcements | [megaforbb.org/news](https://www.megaforbb.org/news) |
 
 ---
@@ -68,10 +82,10 @@
 ### Extensibility
 - Plugin architecture via Event Dispatcher and **PluginLoader**
 - Twig-based theme engine with template inheritance
-- **Idelist** module — idea / suggestion list with voting
+- Optional [plugins](https://github.com/MegaforBB/plugins): blog, SEO, showcase, idea board and more
 - Documentation module (tree-structured pages)
 - RSS feed import
-- Data import from XenForo, MyBB, and MegaforBB
+- One-click updates from the admin panel with signed packages, backup and automatic rollback
 
 ### Admin Panel
 - Forum, user, role, permission, and moderation tools
@@ -111,10 +125,10 @@ Request → public/index.php (Front Controller)
 
 | Component | Minimum |
 |-----------|---------|
-| PHP | 8.0+ (recommended: 8.3) |
+| PHP | 8.2+ (recommended: 8.3) |
 | Database | MySQL 5.7+ / MariaDB 10.3+ |
 | Web server | Apache (mod_rewrite) or Nginx |
-| PHP extensions | PDO, mbstring, json, openssl, curl, gd or imagick |
+| PHP extensions | PDO, mbstring, json, openssl, curl, gd or imagick; sodium, zip and zlib for updates |
 
 **Optional (recommended for production):**
 
@@ -126,19 +140,15 @@ Request → public/index.php (Front Controller)
 
 ## Installation
 
-**MegaforBB v1.1.3 — the first stable release — is now available and ready to use.**
-
-Download the latest package from [GitHub Releases](https://github.com/Megabre/MegaforBB/releases).
+Download the latest release from [GitHub Releases](https://github.com/MegaforBB/MegaforBB/releases).
 
 ### 1. Upload the files
 
-Extract `megaforbb-upload.zip` from the release archive and upload it to your hosting account.
+Extract `MegaforBB-<version>.zip` and upload its contents to your hosting account. Point the web root at `public/`.
 
 ### 2. Import the database
 
-Import the database from `megaforbb-database.zip` using phpMyAdmin or a similar tool.
-
-> **No migrations required.** The release includes a fully prepared database — just import it and you are good to go.
+Import `megaforbb-database.zip` with phpMyAdmin or the `mysql` client. It disables foreign key checks while importing.
 
 ### 3. Configure the environment file
 
@@ -175,7 +185,15 @@ MEILISEARCH_HOST=http://127.0.0.1:7700
 
 The admin panel is available at `/admin` by default (configurable via `ADMIN_PATH`).
 
-### 5. Clear the cache
+### 5. Apply database migrations
+
+```bash
+php Forecor/bin/migrate.php
+```
+
+Without shell access, use **Admin → Tools → System update → Update database**.
+
+### 6. Clear the cache
 
 Clear the application cache and your server's opcode cache after installation. You can also use **Performance → Clear Cache** in the admin panel.
 
@@ -195,6 +213,12 @@ You can also trigger cron from the **Cronjobs** section in the admin panel.
 
 ---
 
+## Updating
+
+**Admin → Tools → System update → Update now.** The updater verifies the package signature, backs up files and database, applies the release and rolls back on failure. Installations older than 1.2.0 have no updater: copy the release files over once, then run the migrations.
+
+---
+
 ## Directory Structure
 
 ```
@@ -203,7 +227,7 @@ MegaforBB/
 ├── Forecor/              # Hybrid kernel (DI, router, bootstrap)
 ├── Inc/
 │   ├── Lang/             # Language files (tr, en)
-│   ├── Plugin/           # Plugins
+│   ├── Plugin/           # Plugins (from MegaforBB/plugins)
 │   └── Template/         # Themes (frontend + admin)
 ├── Route/                # Web, admin, and API route definitions
 ├── public/               # Front controller and static assets
@@ -215,42 +239,10 @@ MegaforBB/
 
 ---
 
-## Themes
+## Themes and Plugins
 
-MegaforBB ships with three ready-made frontend themes:
-
-| Theme | Description |
-|-------|-------------|
-| **Default** | Modern default theme powered by Tailwind |
-| **RetroDSG** | 2010 nostalgia with glass effects and dynamic typography |
-| **Humanizer** | Classic forum look from the 2006–2015 era |
-
-Themes can be activated and customized from the admin panel.
-
----
-
-## Plugins
-
-Plugins live in the `Inc/Plugin/` directory. Each plugin follows this structure:
-
-- `plugin.json` — metadata
-- `plugin.php` — event listener definitions
-- `routes.php` — optional routes
-- `views/` — Twig templates
-
-Built-in example: **AI Auto Reply** — automatically generates replies to newly opened topics via an AI assistant user.
-
----
-
-## Data Import
-
-From the admin panel, you can import data from:
-
-- **XenForo**
-- **MyBB**
-- **MegaforBB** (from another installation)
-
-Import runs step by step; progress is tracked in the panel.
+- Themes go in `Inc/Template/frontend/<name>/` and are activated under **Themes** in the admin panel. See [MegaforBB/themes](https://github.com/MegaforBB/themes).
+- Plugins go in `Inc/Plugin/<Name>/` and are enabled under **Tools → Plugins**. See [MegaforBB/plugins](https://github.com/MegaforBB/plugins) and the [plugin development guide](docs/EKLENTI-GELISTIRME-KILAVUZU.md) (Turkish).
 
 ---
 
@@ -279,9 +271,12 @@ php Forecor/bin/migrate.php --status
 
 ---
 
-## Update Check
+## Tests
 
-MegaforBB checks [version.json](https://raw.githubusercontent.com/Megabre/MegaforBB/refs/heads/main/version.json) daily via cron. The current version and file manifest are read from this URL.
+```bash
+php -d extension=pdo_sqlite tools/regression-selftest.php
+php tools/twig-lint.php
+```
 
 ---
 
@@ -292,10 +287,10 @@ MegaforBB is completely **free and open source**.
 | | |
 |---|---|
 | Professional support | [megabre.com](https://megabre.com) |
-| Bug reports | [GitHub Issues](https://github.com/Megabre/MegaforBB/issues) |
+| Bug reports | [GitHub Issues](https://github.com/MegaforBB/MegaforBB/issues) |
 | News | [megaforbb.org/news](https://www.megaforbb.org/news) |
 
-Feel free to open an issue or submit a pull request to contribute.
+To contribute, open an issue first and send a pull request that closes it. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
