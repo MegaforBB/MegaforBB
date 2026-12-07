@@ -305,7 +305,7 @@ class UserMergeService
         if (!$this->hasCols('forum_stats', ['total_members', 'last_member_id', 'last_member_username'])) {
             return;
         }
-        $last = DB::table('users')->where('is_banned', 0)->orderByDesc('id')->first(['id', 'username']);
+        $last = DB::table('users')->where('is_banned', 0)->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'username']);
         DB::table('forum_stats')->where('id', 1)->update([
             'total_members' => (int) DB::table('users')->where('is_banned', 0)->count(),
             'last_member_id' => $last->id ?? null,

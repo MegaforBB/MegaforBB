@@ -18,6 +18,7 @@ require $base . '/Forecor/Core/env.php';
 require $base . '/Library/vendor/autoload.php';
 
 use App\Core\TemplateEngine;
+use App\Services\LayoutDataService;
 use Illuminate\Database\Capsule\Manager as DB;
 
 $fail = 0;
@@ -121,7 +122,5 @@ DB::table('forum_stats')->where('id', 1)->update(['total_topics' => 1, 'total_po
 $live = (string) (new LayoutDataService($app))->getStats()->last_member_username;
 $t('alt bilgi istatistiği de aynı üyeyi verir', $live === 'yeni_uye', $live);
 
-echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
-exit($fail === 0 ? 0 : 1);
 echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
 exit($fail === 0 ? 0 : 1);
