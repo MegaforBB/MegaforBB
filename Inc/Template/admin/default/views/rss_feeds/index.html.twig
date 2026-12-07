@@ -30,14 +30,14 @@
                     <table class="table table-vcenter table-sm card-table mb-0">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.rss_feeds.col_title') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_url') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_forum') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_user') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_freq') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_active') }}</th>
-                                <th>{{ lang('admin.rss_feeds.col_last') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_title') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_url') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_forum') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_user') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_freq') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_active') }}</th>
+                                <th scope="col">{{ lang('admin.rss_feeds.col_last') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -59,7 +59,7 @@
                                         <button type="submit" class="btn btn-sm btn-primary">{{ lang('admin.rss_feeds.import_now') }}</button>
                                     </form>
                                     <a href="{{ core_url(adminPath ~ '/rss-feeds/edit/' ~ f.id) }}" class="btn btn-sm btn-ghost-secondary">{{ lang('admin.common.edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/rss-feeds/delete/' ~ f.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.rss_feeds.delete_confirm') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/rss-feeds/delete/' ~ f.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.rss_feeds.delete_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_rss_feed_delete')|raw }}
                                         <button type="submit" class="btn btn-sm btn-ghost-secondary text-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

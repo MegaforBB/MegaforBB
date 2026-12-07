@@ -67,7 +67,7 @@
   {% set description = userLink %}
 {% endif %}
 
-{% set avatarUrl = activity.avatar_path|default('') != '' ? asset_url(activity.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(activity.username|default(''))|url_encode) ~ '&size=56') %}
+{% set avatarUrl = activity.avatar_path|default('') != '' ? asset_url(activity.avatar_path) : (avatar_fallback_url(activity.username|default(''))) %}
 
 <li class="mfbb-timeline-item">
   <div class="mfbb-timeline-item__icon" aria-hidden="true"><i class="fa-solid {{ icon }}"></i></div>
@@ -78,7 +78,7 @@
     </div>
     <div class="mfbb-timeline-item__content">
       <img src="{{ core_e(avatarUrl) }}" alt="" loading="lazy" width="28" height="28">
-      <p>{{ description|raw }}</p>
+      <p>{{ core_sanitize_html(description)|raw }}</p>
     </div>
   </div>
 </li>

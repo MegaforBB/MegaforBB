@@ -17,7 +17,7 @@
   {% if u.role_name is not empty %}
   <div class="ips-profile-card__fact">
     <dt>{{ core__('profile.role') }}</dt>
-    <dd><span class="ips-profile-group-badge" style="{% if u.role and (u.role.color|default('')) != '' %}background-color: {{ core_e(u.role.color) }};{% else %}background-color:#64748b;{% endif %}">{{ core_e(u.role_name) }}</span></dd>
+    <dd><span class="ips-profile-group-badge" style="--rc: {{ (u.role and (u.role.color|default('')) != '') ? core_e(u.role.color) : '#64748b' }};">{{ core_e(u.role_name) }}</span></dd>
   </div>
   {% endif %}
   {% if u.custom_title is not empty %}

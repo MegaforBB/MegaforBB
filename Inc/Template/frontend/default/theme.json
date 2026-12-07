@@ -2,5 +2,107 @@
     "name": "MegaforBB Default",
     "version": "1.0.0",
     "author": "Ali Comez",
-    "description": "Tailwind tabanlı varsayılan tema"
+    "description": "Tailwind tabanlı varsayılan tema",
+    "properties": [
+        {
+            "var": "--primary-color",
+            "type": "color",
+            "default": "#206bc4",
+            "group": "colors",
+            "label": {
+                "tr": "Ana renk",
+                "en": "Primary"
+            }
+        },
+        {
+            "var": "--theme-header-bg",
+            "type": "color",
+            "default": "#1f2937",
+            "group": "colors",
+            "label": {
+                "tr": "Üst çubuk zemini",
+                "en": "Header background"
+            }
+        },
+        {
+            "var": "--theme-header-text",
+            "type": "color",
+            "default": "#ffffff",
+            "group": "colors",
+            "label": {
+                "tr": "Üst çubuk metni",
+                "en": "Header text"
+            }
+        },
+        {
+            "var": "--theme-menu-bg",
+            "type": "color",
+            "default": "#172029",
+            "group": "colors",
+            "label": {
+                "tr": "Menü zemini",
+                "en": "Menu background"
+            }
+        },
+        {
+            "var": "--theme-menu-text",
+            "type": "color",
+            "default": "#ffffff",
+            "group": "colors",
+            "label": {
+                "tr": "Menü metni",
+                "en": "Menu text"
+            }
+        },
+        {
+            "var": "--theme-footer-bg",
+            "type": "color",
+            "default": "#111827",
+            "group": "colors",
+            "label": {
+                "tr": "Alt bilgi zemini",
+                "en": "Footer background"
+            }
+        },
+        {
+            "var": "--theme-footer-text",
+            "type": "color",
+            "default": "#d1d5db",
+            "group": "colors",
+            "label": {
+                "tr": "Alt bilgi metni",
+                "en": "Footer text"
+            }
+        },
+        {
+            "var": "--theme-card-bg",
+            "type": "color",
+            "default": "#ffffff",
+            "group": "colors",
+            "label": {
+                "tr": "Kart zemini",
+                "en": "Card background"
+            }
+        },
+        {
+            "var": "--theme-card-border",
+            "type": "color",
+            "default": "#e5e7eb",
+            "group": "colors",
+            "label": {
+                "tr": "Kart kenarlığı",
+                "en": "Card border"
+            }
+        },
+        {
+            "var": "--theme-button-radius",
+            "type": "px",
+            "default": "10px",
+            "group": "shape",
+            "label": {
+                "tr": "Düğme köşe yuvarlaklığı",
+                "en": "Button radius"
+            }
+        }
+    ]
 }

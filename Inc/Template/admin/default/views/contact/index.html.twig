@@ -27,12 +27,12 @@
                 <table class="table table-vcenter card-table table-striped table-hover">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.common.status') }}</th>
-                            <th>{{ lang('admin.contact.sender_name') }}</th>
-                            <th>{{ lang('admin.common.email') }}</th>
-                            <th>{{ lang('admin.contact.subject') }}</th>
-                            <th>{{ lang('admin.contact.date') }}</th>
-                            <th class="w-1">{{ lang('admin.contact.action') }}</th>
+                            <th scope="col">{{ lang('admin.common.status') }}</th>
+                            <th scope="col">{{ lang('admin.contact.sender_name') }}</th>
+                            <th scope="col">{{ lang('admin.common.email') }}</th>
+                            <th scope="col">{{ lang('admin.contact.subject') }}</th>
+                            <th scope="col">{{ lang('admin.contact.date') }}</th>
+                            <th scope="col" class="w-1">{{ lang('admin.contact.action') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -51,7 +51,7 @@
                             <td>
                                 <div class="btn-list flex-nowrap">
                                     <a href="{{ core_url(adminPath ~ '/contact/show/' ~ msg.id) }}" class="btn btn-sm btn-primary">{{ lang('admin.common.read') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/contact/delete/' ~ msg.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ lang('admin.contact.delete_confirm') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/contact/delete/' ~ msg.id) }}" method="POST" style="display:inline;" data-confirm="{{ lang('admin.contact.delete_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_contact')|raw }}
                                         <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

@@ -148,6 +148,69 @@
                     </form>
                 </div>
             </div>
+            {% if isEdit and modDefGroups is defined %}
+            <div class="col-12" id="forum-moderators">
+                <div class="card">
+                    <form action="{{ core_url(adminPath ~ '/forums/update/' ~ forum.id) }}" method="post">
+                        {{ core_csrf_field()|raw }}
+                        <input type="hidden" name="_mod_perms" value="1">
+                        <div class="card-header"><h3 class="card-title"><i class="ti ti-shield-check me-1"></i>{{ core_e(lang('admin.modsec.forum_tab_title')) }}</h3></div>
+                        <div class="card-body">
+                            {% if modSaved|default(false) %}<div class="alert alert-success">{{ core_e(lang('admin.modsec.saved')) }}</div>{% endif %}
+                            <p class="text-muted small">{{ core_e(lang('admin.modsec.forum_tab_hint')) }}</p>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-vcenter">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ core_e(lang('admin.modsec.permission')) }}</th>
+                                            {% for r in modRoles %}<th class="text-center">{{ core_e(r.name) }}</th>{% endfor %}
+                                            {% for u in modUsers %}<th class="text-center"><i class="ti ti-user"></i> {{ core_e(u.username) }}</th>{% endfor %}
+                                            <th class="text-center">
+                                                <input type="text" name="new_user" class="form-control form-control-sm" placeholder="{{ core_e(lang('admin.modsec.add_user_ph')) }}" autocomplete="off">
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for gname, defs in modDefGroups %}
+                                        <tr class="table-active"><td colspan="{{ 2 + modRoles|length + modUsers|length }}"><strong>{{ core_e(gname) }}</strong></td></tr>
+                                        {% for d in defs %}
+                                        <tr>
+                                            <td><span title="{{ core_e(d.key) }}">{{ core_e(lang('permissions.' ~ d.key) != 'permissions.' ~ d.key ? lang('permissions.' ~ d.key) : (d.description ?: d.key)) }}</span></td>
+                                            {% for r in modRoles %}
+                                            {% set v = modCells['role:' ~ r.id][d.id] ?? null %}
+                                            <td class="text-center"><select class="form-select form-select-sm" name="cp[role:{{ r.id }}][{{ d.id }}]">
+                                                <option value=""{{ v is null ? ' selected' : '' }}>—</option>
+                                                <option value="1"{{ v is same as(1) ? ' selected' : '' }}>{{ core_e(admin__('common.yes')) }}</option>
+                                                <option value="0"{{ v is same as(0) ? ' selected' : '' }}>{{ core_e(admin__('common.no')) }}</option>
+                                            </select></td>
+                                            {% endfor %}
+                                            {% for u in modUsers %}
+                                            {% set v = modCells['user:' ~ u.id][d.id] ?? null %}
+                                            <td class="text-center"><select class="form-select form-select-sm" name="cp[user:{{ u.id }}][{{ d.id }}]">
+                                                <option value=""{{ v is null ? ' selected' : '' }}>—</option>
+                                                <option value="1"{{ v is same as(1) ? ' selected' : '' }}>{{ core_e(admin__('common.yes')) }}</option>
+                                                <option value="0"{{ v is same as(0) ? ' selected' : '' }}>{{ core_e(admin__('common.no')) }}</option>
+                                            </select></td>
+                                            {% endfor %}
+                                            <td class="text-center"><select class="form-select form-select-sm" name="cp_new[{{ d.id }}]">
+                                                <option value="">—</option>
+                                                <option value="1">{{ core_e(admin__('common.yes')) }}</option>
+                                                <option value="0">{{ core_e(admin__('common.no')) }}</option>
+                                            </select></td>
+                                        </tr>
+                                        {% endfor %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="card-footer text-end">
+                            <button type="submit" class="btn btn-primary">{{ core_e(admin__('common.save')) }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>

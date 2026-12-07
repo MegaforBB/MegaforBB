@@ -100,7 +100,7 @@
         </div>
     </div>
 </div>
-<script type="application/json" id="forum-prefixes-data">{{ forum_prefixes_json|raw }}</script>
+<script type="application/json" id="forum-prefixes-data">{{ forum_prefixes_json|replace({'<': '\\u003C', '>': '\\u003E', '&': '\\u0026'})|raw }}</script>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (e) {
         forumPrefixesData = {};
     }
-    var noneLabel = {{ lang('admin.rss_feeds.prefix_none')|json_encode|raw }};
+    var noneLabel = {{ lang('admin.rss_feeds.prefix_none')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
     function rssRebuildPrefixOptions(forumId, preferredPrefixId) {
         var sel = document.getElementById('rss-prefix-select');
         if (!sel) return;
@@ -160,16 +160,16 @@ document.addEventListener('DOMContentLoaded', function() {
         var u = encodeURIComponent(urlIn.value.trim());
         if (!u) { out.textContent = ''; return; }
         out.textContent = '…';
-        fetch('{{ core_url(adminPath ~ '/rss-feeds/preview') }}?url=' + u, { credentials: 'same-origin' })
+        fetch('{{ core_url(adminPath ~ '/rss-feeds/preview') }}?url=' + u + '&_token=' + encodeURIComponent('{{ core_csrf_token('admin_rss_feed_preview')|e('js') }}'), { credentials: 'same-origin', headers: { 'X-CSRF-Token': '{{ core_csrf_token('admin_rss_feed_preview')|e('js') }}' } })
             .then(function(r) { return r.json(); })
             .then(function(d) {
                 if (d.ok) {
-                    out.textContent = {{ lang('admin.rss_feeds.preview_ok')|json_encode|raw }} + ' ' + (d.feed_title || '') + ' — ' + (d.sample_title || '');
+                    out.textContent = {{ lang('admin.rss_feeds.preview_ok')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }} + ' ' + (d.feed_title || '') + ' — ' + (d.sample_title || '');
                 } else {
-                    out.textContent = d.message || 'Error';
+                    out.textContent = d.message || '{{ lang('admin.common.error')|e('js') }}';
                 }
             })
-            .catch(function() { out.textContent = 'Error'; });
+            .catch(function() { out.textContent = '{{ lang('admin.common.error')|e('js') }}'; });
     });
 });
 </script>

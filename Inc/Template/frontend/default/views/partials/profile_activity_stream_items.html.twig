@@ -9,8 +9,7 @@
     {% if item.kind == 'topic' %}<i class="fa-solid fa-folder-open"></i>
     {% elseif item.kind == 'post' %}<i class="fa-solid fa-reply"></i>
     {% elseif item.kind == 'article' %}<i class="fa-solid fa-newspaper"></i>
-    {% elseif item.kind == 'idea' %}<i class="fa-solid fa-lightbulb"></i>
-    {% else %}<i class="fa-solid fa-circle"></i>{% endif %}
+    {% else %}<i class="fa-solid {{ item.icon ?? 'fa-circle' }}"></i>{% endif %}
   </div>
   <div class="ips-stream-item__body">
     <p class="ips-stream-item__meta">
@@ -18,7 +17,7 @@
       {% if item.kind == 'topic' %}{{ core__('member.activity_topic') }}
       {% elseif item.kind == 'post' %}{{ core__('member.activity_post') }}
       {% elseif item.kind == 'article' %}{{ core__('member.activity_article') }}
-      {% elseif item.kind == 'idea' %}{{ core__('member.activity_idea') }}
+      {% elseif item.activity_label is defined %}{{ core_e(item.activity_label) }}
       {% endif %}
       {% if item.context %}<span class="ips-stream-item__in">{{ core__('member.activity_in') }}</span> <span class="ips-stream-item__context">{{ core_e(item.context) }}</span>{% endif %}
       <time class="ips-stream-item__time">{{ core_e(item.created_at) }}</time>

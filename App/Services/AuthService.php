@@ -51,6 +51,10 @@ class AuthService
         $user = User::find($id);
 
         if ($user && $user->is_banned) {
+            // Süresi dolan banı otomatik kaldır (BanService tek yazma noktası); hâlâ yasaksa oturum yok.
+            if (class_exists(\App\Services\Moderation\BanService::class) && !\App\Services\Moderation\BanService::refresh($user)) {
+                return $user;
+            }
             return null;
         }
         if ($user && $user->closed_at !== null) {
@@ -74,7 +78,12 @@ class AuthService
         }
 
         if ($user->is_banned) {
-            return false;
+            // Süresi dolan banı otomatik kaldır; hâlâ yasaksa girişi engelle.
+            if (class_exists(\App\Services\Moderation\BanService::class) && !\App\Services\Moderation\BanService::refresh($user)) {
+                // ban kaldırıldı, girişe devam
+            } else {
+                return false;
+            }
         }
         if ($user->closed_at !== null) {
             return 'closed';
@@ -192,7 +201,11 @@ class AuthService
         $user->is_suspended = 0;
         $user->suspended_at = null;
         $user->save();
-        SessionManager::get()->set(self::SESSION_USER_ID, (int) $user->id);
+        $session = SessionManager::get();
+        if (method_exists($session, 'migrate')) {
+            $session->migrate(true); // session fixation
+        }
+        $session->set(self::SESSION_USER_ID, (int) $user->id);
         $this->updateLastActivity($user->id);
         return true;
     }

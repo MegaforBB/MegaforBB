@@ -93,7 +93,7 @@ class BackupService
 
         $config = core_config('database.connections.mysql');
         if (empty($config['database'])) {
-            return ['success' => false, 'filename' => null, 'message' => 'Veritabanı yapılandırması bulunamadı.'];
+            return ['success' => false, 'filename' => null, 'message' => lang('admin.backup.msg_db_config_missing')];
         }
 
         $host = $config['host'] ?? '127.0.0.1';
@@ -120,7 +120,7 @@ class BackupService
                     pclose($handle);
                     clearstatcache(true, $path);
                     if (is_file($path) && filesize($path) > 0) {
-                        return ['success' => true, 'filename' => $filename, 'message' => 'Veritabanı yedeği oluşturuldu.'];
+                        return ['success' => true, 'filename' => $filename, 'message' => lang('admin.backup.msg_db_done')];
                     }
                     @unlink($path);
                 } else {
@@ -146,13 +146,13 @@ class BackupService
                 }
             }
             if (file_put_contents($path, $out) !== false) {
-                return ['success' => true, 'filename' => $filename, 'message' => 'Veritabanı yedeği (PHP) oluşturuldu.'];
+                return ['success' => true, 'filename' => $filename, 'message' => lang('admin.backup.msg_db_done_php')];
             }
         } catch (\Throwable $e) {
-            return ['success' => false, 'filename' => null, 'message' => 'PHP dump hatası: ' . $e->getMessage()];
+            return ['success' => false, 'filename' => null, 'message' => lang('admin.backup.msg_dump_error', ['error' => $e->getMessage()])];
         }
 
-        return ['success' => false, 'filename' => null, 'message' => 'Yedek dosyası yazılamadı.'];
+        return ['success' => false, 'filename' => null, 'message' => lang('admin.backup.msg_write_failed')];
     }
 
     /**
@@ -171,13 +171,13 @@ class BackupService
             return [
                 'success'  => false,
                 'filename' => null,
-                'message'  => 'Zip (ZipArchive) PHP eklentisi yüklü değil. php.ini içinde extension=zip satırının başındaki noktalı virgülü (;) kaldırıp kaydedin ve web sunucusunu yeniden başlatın. Laragon: sağ tık → PHP → php.ini → "extension=zip" satırı etkin olmalı.',
+                'message'  => lang('admin.backup.msg_zip_missing'),
             ];
         }
 
         $zip = new \ZipArchive();
         if ($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-            return ['success' => false, 'filename' => null, 'message' => 'ZIP dosyası oluşturulamadı.'];
+            return ['success' => false, 'filename' => null, 'message' => lang('admin.backup.msg_zip_failed')];
         }
 
         $basePath = rtrim($this->basePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
@@ -194,10 +194,10 @@ class BackupService
 
         if ($added === 0) {
             @unlink($path);
-            return ['success' => false, 'filename' => null, 'message' => 'Yedeklenecek dosya bulunamadı.'];
+            return ['success' => false, 'filename' => null, 'message' => lang('admin.backup.msg_no_files')];
         }
 
-        return ['success' => true, 'filename' => $filename, 'message' => 'Dosya yedeği oluşturuldu.'];
+        return ['success' => true, 'filename' => $filename, 'message' => lang('admin.backup.msg_files_done')];
     }
 
     /**
@@ -458,6 +458,10 @@ class BackupService
                 }
             }
             if ($skip) {
+                continue;
+            }
+            // Sırlar yedeğe girmez: .env, .env-simple, .env.*, DB dump'ları
+            if (!$item->isDir() && preg_match('/^(\.env(-simple|\..*)?|megaforbb.sql)$/i', basename($rel))) {
                 continue;
             }
             if ($item->isDir()) {

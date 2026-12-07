@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+{% set adminPath = adminPath ?? env('ADMIN_PATH', 'admin') %}
+{% set cards = cards ?? [] %}
+{% block content %}
+<div class="page-header d-print-none">
+    <div class="container-xl">
+        <div class="row g-2 align-items-center">
+            <div class="col">
+                <h2 class="page-title">{{ core_e(lang('admin.opt.hub.title')) }}</h2>
+                <div class="text-muted mt-1">{{ core_e(lang('admin.opt.hub.subtitle')) }}</div>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="visually-hidden" for="opt-hub-filter">{{ core_e(lang('admin.opt.hub.search_placeholder')) }}</label>
+                <input type="search" id="opt-hub-filter" class="form-control" placeholder="{{ lang('admin.opt.hub.search_placeholder')|e('html_attr') }}" autocomplete="off">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="container-xl">
+        <div class="row row-cards" id="opt-hub-grid">
+            {% for c in cards %}
+            <div class="col-12 col-md-6 col-xl-4 opt-hub-card" data-hay="{{ c.hay|e('html_attr') }}">
+                <div class="card card-sm h-100">
+                    <a href="{{ c.url|e('html_attr') }}" class="card-body d-flex align-items-start gap-3 text-reset text-decoration-none stretched-link">
+                        <span class="avatar bg-primary-lt text-primary flex-shrink-0"><i class="ti {{ c.icon|e('html_attr') }}" aria-hidden="true"></i></span>
+                        <span class="flex-fill">
+                            <span class="d-block fw-semibold">{{ core_e(c.label) }}</span>
+                            <span class="d-block text-muted small">{{ core_e(c.desc) }}</span>
+                            <span class="d-block text-muted small mt-1">{{ core_e(lang('admin.opt.hub.setting_count', {'count': c.count})) }}</span>
+                        </span>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="text-muted mt-3 d-none" id="opt-hub-empty" role="status">{{ core_e(lang('admin.opt.hub.no_match')) }}</p>
+    </div>
+</div>
+<script>
+(function () {
+  var input = document.getElementById('opt-hub-filter');
+  if (!input) return;
+  var fold = function (s) {
+    return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split("\u0131").join("i");
+  };
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.opt-hub-card'));
+  var empty = document.getElementById('opt-hub-empty');
+  input.addEventListener('input', function () {
+    var words = fold(input.value).split(/\s+/).filter(Boolean);
+    var shown = 0;
+    cards.forEach(function (el) {
+      var hay = fold(el.getAttribute('data-hay') || '');
+      var ok = words.every(function (w) { return hay.indexOf(w) !== -1; });
+      el.classList.toggle('d-none', !ok);
+      if (ok) shown++;
+    });
+    if (empty) empty.classList.toggle('d-none', shown !== 0);
+  });
+})();
+</script>
+{% endblock %}

@@ -14,24 +14,26 @@ use App\Models\Topic;
  */
 class NotificationController extends BaseController
 {
-    private const KEEP_LIMIT = 30;
+    private const PER_PAGE = 20;
+    private const PRUNE_DAYS = 90;
 
-    /** Bildirim tipine göre kategori (sekme) anahtarı. */
+    /** Bildirim tipi → kategori (sekme). Listede olmayan tipler 'other'. */
+    private const TYPE_CATEGORY = [
+        'reaction' => 'likes',
+        'mention' => 'mentions',
+        'reply' => 'replies',
+        'subscribed_topic_reply' => 'replies',
+        'quote' => 'quotes',
+        'reputation' => 'reputation',
+        'announcement' => 'announcements',
+        'report' => 'reports',
+        'private_topic_added' => 'other',
+        'pm_undeliverable' => 'other',
+    ];
+
     private static function categoryForType(string $type): string
     {
-        $map = [
-            'reaction' => 'likes',
-            'mention' => 'mentions',
-            'reply' => 'replies',
-            'subscribed_topic_reply' => 'replies',
-            'quote' => 'quotes',
-            'reputation' => 'reputation',
-            'announcement' => 'announcements',
-            'report' => 'reports',
-            'private_topic_added' => 'other',
-            'pm_undeliverable' => 'other',
-        ];
-        return $map[$type] ?? 'other';
+        return self::TYPE_CATEGORY[$type] ?? 'other';
     }
 
     /** Tipe ve data'ya göre tam detay cümlesi üretir (örn: "Ali, ... konusundaki mesajınızı beğendi."). */
@@ -97,57 +99,78 @@ class NotificationController extends BaseController
             $this->redirect(core_url('login'));
             return '';
         }
-        $list = [];
-        $listForJs = [];
+        $tab = (string) ($_GET['tab'] ?? 'all');
+        $state = (string) ($_GET['state'] ?? 'all');
+        if ($tab !== 'all' && !in_array($tab, array_unique(array_values(self::TYPE_CATEGORY)), true)) {
+            $tab = 'all';
+        }
+        if (!in_array($state, ['all', 'unread', 'read'], true)) {
+            $state = 'all';
+        }
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $items = [];
+        $total = 0;
+        $tabCounts = ['all' => 0];
         try {
-            $rows = Notification::where('user_id', $user->id)
-                ->where('type', '!=', 'message')
-                ->orderByDesc('created_at')
-                ->limit(self::KEEP_LIMIT)
-                ->get(['id', 'type', 'data', 'read_at', 'created_at']);
-            $list = $rows->all();
-            $keepIds = $rows->pluck('id')->all();
-            if (!empty($keepIds)) {
-                Notification::where('user_id', $user->id)
-                    ->where('type', '!=', 'message')
-                    ->whereNotIn('id', $keepIds)
-                    ->delete();
+            // Eski okunmuş bildirimleri temizle (okunmamışlara dokunulmaz).
+            Notification::where('user_id', $user->id)->whereNotNull('read_at')
+                ->where('created_at', '<', \now()->subDays(self::PRUNE_DAYS))->delete();
+
+            $base = Notification::where('user_id', $user->id)->where('type', '!=', 'message');
+            foreach ((clone $base)->selectRaw('type, COUNT(*) c')->groupBy('type')->pluck('c', 'type') as $t => $c) {
+                $k = self::categoryForType((string) $t);
+                $tabCounts[$k] = ($tabCounts[$k] ?? 0) + (int) $c;
+                $tabCounts['all'] += (int) $c;
             }
+
+            $q = clone $base;
+            if ($tab !== 'all') {
+                $known = array_keys(self::TYPE_CATEGORY);
+                $types = array_keys(array_filter(self::TYPE_CATEGORY, fn ($c) => $c === $tab));
+                $q->where(function ($w) use ($types, $known, $tab) {
+                    $w->whereIn('type', $types);
+                    if ($tab === 'other') {
+                        $w->orWhereNotIn('type', $known);
+                    }
+                });
+            }
+            if ($state === 'unread') {
+                $q->whereNull('read_at');
+            } elseif ($state === 'read') {
+                $q->whereNotNull('read_at');
+            }
+            $total = (clone $q)->count();
+            $page = min($page, max(1, (int) ceil($total / self::PER_PAGE)));
+            $rows = $q->orderByDesc('created_at')->orderByDesc('id')
+                ->forPage($page, self::PER_PAGE)->get(['id', 'type', 'data', 'read_at', 'created_at', 'url_key']);
+
+            $decoded = [];
             $topicIds = [];
             foreach ($rows as $n) {
-                $data = $n->data ? (json_decode($n->data, true) ?: []) : [];
-                if (is_array($data) && !empty($data['topic_id']) && empty($data['topic_title'])) {
+                $data = $n->data ? json_decode($n->data, true) : [];
+                $decoded[$n->id] = $data = is_array($data) ? $data : [];
+                if (!empty($data['topic_id']) && empty($data['topic_title'])) {
                     $topicIds[(int) $data['topic_id']] = true;
                 }
             }
-            $topicTitles = [];
-            if (!empty($topicIds)) {
-                $ids = array_keys($topicIds);
-                $topicTitles = Topic::whereIn('id', $ids)->pluck('title', 'id')->all();
-            }
+            $topicTitles = $topicIds ? Topic::whereIn('id', array_keys($topicIds))->pluck('title', 'id')->all() : [];
             foreach ($rows as $n) {
-                $data = $n->data ? (json_decode($n->data, true) ?: []) : [];
-                if (is_array($data) && !empty($data['topic_id']) && empty($data['topic_title']) && isset($topicTitles[(int) $data['topic_id']])) {
+                $data = $decoded[$n->id];
+                if (!empty($data['topic_id']) && empty($data['topic_title']) && isset($topicTitles[(int) $data['topic_id']])) {
                     $data['topic_title'] = $topicTitles[(int) $data['topic_id']];
                 }
-                $type = $n->type ?? '';
-                $detail = $this->buildDetailMessage($type, $data);
-                $listForJs[] = [
-                    'id' => (string) $n->id,
-                    'type' => $type,
+                $type = (string) ($n->type ?? '');
+                $items[] = [
                     'category' => self::categoryForType($type),
-                    'detail' => $detail,
-                    'url' => $data['url'] ?? '',
-                    'read_at' => $n->read_at ? $n->read_at->format('c') : null,
-                    'created_at' => $n->created_at ? $n->created_at->format('c') : '',
-                    'created_at_label' => $this->formatNotificationDate($n->created_at),
+                    'detail' => $this->buildDetailMessage($type, $data),
+                    'link' => core_url('notifications/' . notification_url_path($n) . '/read'),
+                    'has_target' => !empty($data['url']) || !empty($data['topic_id']),
                     'is_read' => !empty($n->read_at),
+                    'date' => $this->formatNotificationDate($n->created_at),
                 ];
             }
         } catch (\Throwable $e) {
-            if (function_exists('core_config') && core_config('app.debug', false)) {
-                error_log('NotificationController::index: ' . $e->getMessage());
-            }
+            error_log('NotificationController::index: ' . $e->getMessage());
         }
         $stats = (object)['total_topics' => 0, 'total_posts' => 0, 'total_members' => 0];
         try {
@@ -158,8 +181,13 @@ class NotificationController extends BaseController
         } catch (\Throwable $e) {
         }
         return $this->layout('notifications/index', [
-            'list' => $list,
-            'listForJs' => $listForJs,
+            'items' => $items,
+            'tab' => $tab,
+            'state' => $state,
+            'page' => $page,
+            'pages' => max(1, (int) ceil($total / self::PER_PAGE)),
+            'total' => $total,
+            'tabCounts' => $tabCounts,
             'stats' => $stats,
             'pageTitle' => lang('notification.page_title'),
         ], false);
@@ -225,15 +253,24 @@ class NotificationController extends BaseController
         return core_url('notifications');
     }
 
-    /** Tüm bildirimleri okundu işaretle (AJAX POST). */
+    /** Tüm bildirimleri okundu işaretle (AJAX POST → JSON; JS'siz form gönderimi → bildirimler sayfasına yönlendirme). */
     public function markAllRead(): string
     {
+        $ajax = $this->isAjaxRequest();
         $user = $this->app->auth()->user();
         if (!$user) {
+            if (!$ajax) {
+                $this->redirect(core_url('login'));
+                return '';
+            }
             $this->json(['ok' => false, 'error' => 'unauthorized'], 401);
             return '';
         }
         if (!core_csrf_valid('notifications_read_all', (string) ($_POST['_token'] ?? ''))) {
+            if (!$ajax) {
+                $this->redirect(core_url('notifications'));
+                return '';
+            }
             $this->json(['ok' => false, 'error' => 'invalid_csrf'], 403);
             return '';
         }
@@ -241,6 +278,10 @@ class NotificationController extends BaseController
             ->where('type', '!=', 'message')
             ->whereNull('read_at')
             ->update(['read_at' => \now()]);
+        if (!$ajax) {
+            $this->redirect(core_url('notifications'));
+            return '';
+        }
         $this->json(['ok' => true]);
         return '';
     }

@@ -40,3 +40,14 @@ Thumbs.db
 phpstan.neon.dist.local
 
 node_modules/
+
+# Veritabanı dökümleri ve anahtarlar
+*.sql
+*.sql.gz
+*.key
+
+# Güncelleme çalışma verisi
+Content/storage/update/
+Content/storage/release-out/
+Content/storage/showcase/
+public/uploads/

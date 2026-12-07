@@ -57,15 +57,18 @@ class Category extends Model
     /** Facade kullanmadan sütun varlığını kontrol et. */
     private static function hasArticleCategoryColumn($query): bool
     {
-        $table = $query->getModel()->getTable();
+        static $has = null; // istek başına 1 kez (önceden her kapsamda information_schema sorgusu)
+        if ($has !== null) {
+            return $has;
+        }
         $conn = $query->getModel()->getConnection();
         if (!\in_array($conn->getDriverName(), ['mysql', 'mariadb'], true)) {
-            return false;
+            return $has = false;
         }
         $result = $conn->select(
             "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'is_article_category' LIMIT 1",
-            [$table]
+            [$query->getModel()->getTable()]
         );
-        return !empty($result);
+        return $has = !empty($result);
     }
 }

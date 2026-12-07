@@ -1,0 +1,15 @@
+{# Etkin editörün (Jodit/Summernote) dosyaları + Yönetim → Editör seçenekleri düğme sırası. Toast UI main.js tarafından yüklenir. #}
+<script>window.MEGAFORBB_EDITOR_TOOLBAR = {{ (editor_toolbar|default([]))|json_encode|raw }};</script>
+{% if editor_type|default('toast_ui') == 'jodit' %}
+<link rel="stylesheet" href="{{ core_url('ui-vendor/jodit/jodit.fat.min.css') }}">
+<style>.jodit-container:not(.jodit_inline){border-color:#d1d5db;border-radius:8px}.jodit-wysiwyg p{margin:0 0 .7em}</style>
+<script src="{{ core_url('ui-vendor/jodit/jodit.fat.min.js') }}"></script>
+<script src="{{ core_url('js/editor-adapters.js') }}?v={{ public_asset_ver('js/editor-adapters.js') }}"></script>
+{% elseif editor_type|default('toast_ui') == 'summernote' %}
+{% if not (jquery_enabled|default(true)) %}<script src="https://code.jquery.com/jquery-3.6.4.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" crossorigin="anonymous"></script>{% endif %}
+<link rel="stylesheet" href="{{ core_url('ui-vendor/summernote/summernote-lite.min.css') }}">
+<style>.note-editor.note-frame{border-color:#d1d5db;border-radius:8px}.note-editable p{margin:0 0 .7em}</style>
+<script src="{{ core_url('ui-vendor/summernote/summernote-lite.min.js') }}"></script>
+{% if (locale|default('tr')) != 'en' %}<script src="{{ core_url('ui-vendor/summernote/lang/summernote-tr-TR.min.js') }}"></script>{% endif %}
+<script src="{{ core_url('js/editor-adapters.js') }}?v={{ public_asset_ver('js/editor-adapters.js') }}"></script>
+{% endif %}

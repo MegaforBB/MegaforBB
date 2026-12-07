@@ -8,7 +8,6 @@
 {% set activityHasMore = activityHasMore ?? false %}
 {% set isOwnProfile = isOwnProfile ?? false %}
 {% set reputationEnabled = reputationEnabled ?? true %}
-{% set idelistEnabled = idelistEnabled ?? (idelist_enabled ?? false) %}
 {% set iBlockedThem = iBlockedThem ?? false %}
 {% set theyBlockedMe = theyBlockedMe ?? false %}
 {% set rewardLevel = rewardLevel ?? null %}
@@ -28,7 +27,7 @@
 {% set baseUrl = core_url('member/' ~ member_url_path(u)) %}
 {% set showFullProfile = not theyBlockedMe and not iBlockedThem %}
 {% set coverUrl = u.cover_photo_path is not empty ? asset_url(u.cover_photo_path) : null %}
-{% set avatarUrl = (u.is_banned|default(false)) ? banned_avatar_url() : (u.avatar_path is not empty ? asset_url(u.avatar_path) : 'https://ui-avatars.com/api/?name=' ~ avatar_display_name(u.username ?? null)|url_encode) %}
+{% set avatarUrl = (u.is_banned|default(false)) ? banned_avatar_url() : (u.avatar_path is not empty ? asset_url(u.avatar_path) : avatar_fallback_url(u.username ?? null)) %}
 
 {% include 'partials/profile_breadcrumb.html.twig' with { crumbs: [
   { label: core__('common.members'), href: core_url('members') },
@@ -44,7 +43,7 @@
   <div class="ips-profile-wrap">
     {% include 'partials/profile_shell.html.twig' with {
       profileUser: u, isOwnProfile: false, coverUrl: null, avatarUrl: avatarUrl, rewardLevel: null,
-      userStats: userStats, activeTab: 'activity', showActions: false, showFullProfile: false, compact: true, idelistEnabled: idelistEnabled
+      userStats: userStats, activeTab: 'activity', showActions: false, showFullProfile: false, compact: true
     } %}
     <div class="ips-profile-layout"><div class="ips-profile-layout__main"><div class="ips-profile-empty"><p>{{ core__('member.you_blocked') }}</p>
       <form method="post" action="{{ core_url('member/' ~ member_url_path(u) ~ '/unblock') }}" class="mt-3"><input type="hidden" name="_token" value="{{ core_e(core_csrf_token('member_unblock')) }}"><button type="submit" class="ips-profile__action-btn ips-profile__action-btn--primary">{{ core__('member.unblock_btn') }}</button></form>
@@ -56,7 +55,7 @@
     {% include 'partials/profile_shell.html.twig' with {
       profileUser: u, isOwnProfile: isOwnProfile, coverUrl: coverUrl, avatarUrl: avatarUrl, rewardLevel: rewardLevel,
       userStats: userStats, activeTab: 'activity', showCoverUpload: isOwnProfile, showFullProfile: showFullProfile,
-      reputationEnabled: reputationEnabled, idelistEnabled: idelistEnabled,
+      reputationEnabled: reputationEnabled,
       profileViewStats: profileViewStats, showWatcher: true
     } %}
 
@@ -65,7 +64,7 @@
 
     <div class="ips-profile-layout ips-profile-layout--activity">
       <div class="ips-profile-layout__main">
-        {% include 'partials/profile_activity_box.html.twig' with { profileUser: u, activityStream: activityStream, activityFilter: activityFilter, activityHasMore: activityHasMore, idelistEnabled: idelistEnabled } %}
+        {% include 'partials/profile_activity_box.html.twig' with { profileUser: u, activityStream: activityStream, activityFilter: activityFilter, activityHasMore: activityHasMore } %}
 
         {% if showFullProfile and profileCommentsEnabled and allowProfileComments %}
         <section class="ips-profile-panel">
@@ -86,9 +85,9 @@
               <a href="{{ core_url('member/' ~ (c.author_username|e('url'))) }}"><img src="{{ core_e(c.author_avatar_url) }}" alt="" class="ips-profile-comment__avatar"></a>
               <div class="ips-profile-comment__body">
                 <div class="ips-profile-comment__header"><a href="{{ core_url('member/' ~ (c.author_username|e('url'))) }}" class="ips-profile-comment__author">{{ core_e(c.author_username) }}</a><span class="ips-profile-comment__date">{{ c.created_at|date('d.m.Y H:i') }}</span></div>
-                <div class="ips-profile-comment__text">{{ c.body_html|raw }}</div>
+                <div class="ips-profile-comment__text">{{ core_sanitize_html(c.body_html|default(''))|raw }}</div>
                 {% if user and (isOwnProfile or (user.id is defined and user.id == c.author_id)) %}
-                <form method="post" action="{{ core_url('member/' ~ member_url_path(u) ~ '/profile-comments/' ~ c.id ~ '/delete') }}" class="ips-profile-comment__delete" onsubmit="return confirm('{{ core__('member.profile_comment_delete_confirm') }}');">
+                <form method="post" action="{{ core_url('member/' ~ member_url_path(u) ~ '/profile-comments/' ~ c.id ~ '/delete') }}" class="ips-profile-comment__delete" data-confirm="{{ core__('member.profile_comment_delete_confirm')|e('html_attr') }}">
                   <input type="hidden" name="_token" value="{{ core_e(core_csrf_token('profile_comment_delete')) }}"><button type="submit">{{ core__('member.profile_comment_delete_btn') }}</button>
                 </form>
                 {% endif %}
@@ -112,10 +111,10 @@
 {% endif %}
 
 {% if reputationEnabled and not isOwnProfile and user and showFullProfile %}
-<div id="rep-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+<div id="rep-modal" class="fixed inset-0 z-50 hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="rep-modal-title">
   <div class="fixed inset-0 bg-black/50" id="rep-modal-backdrop"></div>
   <div class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-lg shadow-xl p-6 z-10">
-    <h3 class="text-lg font-semibold mb-4">{{ core__('member.give_rep_title') }}</h3>
+    <h3 id="rep-modal-title" class="text-lg font-semibold mb-4">{{ core__('member.give_rep_title') }}</h3>
     <form id="rep-form" method="post" action="">
       <input type="hidden" name="_token" value="{{ core_e(core_csrf_token('give_rep')) }}">
       <input type="hidden" name="value" id="rep-value" value="1">

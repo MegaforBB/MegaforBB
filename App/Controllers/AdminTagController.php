@@ -29,6 +29,10 @@ class AdminTagController extends AdminController
 
     public function store(): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/tags'));
+            return;
+        }
         $name = trim((string)($_POST['name'] ?? ''));
         if ($name === '') {
             $this->app->session()->getFlashBag()->add('error', lang('admin.tags.name_required'));
@@ -62,6 +66,10 @@ class AdminTagController extends AdminController
 
     public function update(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/tags'));
+            return;
+        }
         $tag = Tag::findOrFail((int) $id);
         $name = trim((string)($_POST['name'] ?? ''));
         if ($name === '') {
@@ -77,6 +85,10 @@ class AdminTagController extends AdminController
 
     public function delete(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/tags'));
+            return;
+        }
         $tag = Tag::findOrFail((int) $id);
         \Illuminate\Database\Capsule\Manager::table('topic_tags')->where('tag_id', $tag->id)->delete();
         $tag->delete();

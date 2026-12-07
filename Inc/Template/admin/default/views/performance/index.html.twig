@@ -56,7 +56,7 @@
                                         {% set used = (opcache.used_memory ?? 0)|floatval %}
                                         {% set free = (opcache.free_memory ?? 0)|floatval %}
                                         {% set total = used + free %}
-                                        <div class="text-secondary small">{{ opcache.num_cached_scripts ?? 0 }} script · Hit: %{{ opcache.hit_rate ?? 0 }} · Bellek: {{ used }} / {{ total }} MB</div>
+                                        <div class="text-secondary small">{{ lang('admin.performance.opcache_stats', {scripts: opcache.num_cached_scripts ?? 0, hit: opcache.hit_rate ?? 0, used: used, total: total})|e }}</div>
                                         {% else %}
                                         <div class="text-secondary small">{{ (opcache.message ?? lang('admin.performance.opcache_off'))|e }}</div>
                                         {% endif %}
@@ -154,7 +154,7 @@
                 </div>
             </form>
             <div class="card-footer border-top">
-                <form action="{{ core_url(adminPath ~ '/performance/clear-cache') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.performance.clear_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/performance/clear-cache') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.performance.clear_confirm')|e('html_attr') }}" data-confirm-type="warning">
                     {{ core_csrf_field('admin_clear_cache')|raw }}
                     <button type="submit" class="btn btn-ghost-danger">{{ lang('admin.performance.clear_btn') }}</button>
                 </form>
@@ -352,7 +352,7 @@
     if (redisTestBtn) {
         redisTestBtn.addEventListener('click', function() {
             var resultEl = document.getElementById('redis-test-result');
-            resultEl.textContent = 'Test ediliyor...';
+            resultEl.textContent = '{{ lang('admin.performance.js_testing')|e('js') }}';
             resultEl.className = 'ms-2';
             var host = (document.getElementById('redis_host') || {}).value || '127.0.0.1';
             var port = (document.getElementById('redis_port') || {}).value || '6379';
@@ -365,21 +365,21 @@
             formData.append('redis_password', password);
             var tokenInput = document.querySelector('#form-cache input[name="_token"]');
             if (tokenInput) formData.append('_token', tokenInput.value);
-            var redisTestUrl = {{ core_url(adminPath ~ '/performance/redis-test')|json_encode|raw }};
+            var redisTestUrl = {{ core_url(adminPath ~ '/performance/redis-test')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
             fetch(redisTestUrl, {
                 method: 'POST',
                 body: formData,
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             }).then(function(r) { return r.json(); }).then(function(data) {
                 if (data.ok) {
-                    resultEl.textContent = data.message || {{ lang('admin.performance.js_success')|json_encode|raw }};
+                    resultEl.textContent = data.message || {{ lang('admin.performance.js_success')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
                     resultEl.classList.add('text-success');
                 } else {
-                    resultEl.textContent = data.message || {{ lang('admin.performance.js_failed')|json_encode|raw }};
+                    resultEl.textContent = data.message || {{ lang('admin.performance.js_failed')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
                     resultEl.classList.add('text-danger');
                 }
             }).catch(function() {
-                resultEl.textContent = {{ lang('admin.performance.js_request_error')|json_encode|raw }};
+                resultEl.textContent = {{ lang('admin.performance.js_request_error')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
                 resultEl.classList.add('text-danger');
             });
         });

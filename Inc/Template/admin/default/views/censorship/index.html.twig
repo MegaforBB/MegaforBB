@@ -65,10 +65,10 @@
                     <table class="table table-vcenter table-sm">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.censorship.word') }}</th>
-                                <th>{{ lang('admin.censorship.replacement') }}</th>
-                                <th>{{ lang('admin.censorship.regex') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.censorship.word') }}</th>
+                                <th scope="col">{{ lang('admin.censorship.replacement') }}</th>
+                                <th scope="col">{{ lang('admin.censorship.regex') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -78,7 +78,7 @@
                                 <td>{{ w.replacement ? core_e(w.replacement) : '—' }}</td>
                                 <td>{{ w.is_regex ? lang('admin.common.yes') : lang('admin.common.no') }}</td>
                                 <td>
-                                    <form action="{{ core_url(adminPath ~ '/censorship/words/delete/' ~ w.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.censorship.confirm_delete') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/censorship/words/delete/' ~ w.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.censorship.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_censorship')|raw }}
                                         <button type="submit" class="btn btn-sm btn-outline-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>
@@ -120,9 +120,9 @@
                     <table class="table table-vcenter table-sm">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.censorship.pattern') }}</th>
-                                <th>{{ lang('admin.censorship.regex') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.censorship.pattern') }}</th>
+                                <th scope="col">{{ lang('admin.censorship.regex') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -131,7 +131,7 @@
                                 <td><code>{{ core_e(u.pattern) }}</code></td>
                                 <td>{{ u.is_regex ? lang('admin.common.yes') : lang('admin.common.no') }}</td>
                                 <td>
-                                    <form action="{{ core_url(adminPath ~ '/censorship/usernames/delete/' ~ u.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.censorship.confirm_delete') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/censorship/usernames/delete/' ~ u.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.censorship.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_censorship')|raw }}
                                         <button type="submit" class="btn btn-sm btn-outline-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>
@@ -168,8 +168,8 @@
                     <table class="table table-vcenter table-sm">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.censorship.domain') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.censorship.domain') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -177,7 +177,7 @@
                             <tr>
                                 <td><code>{{ core_e(d.domain) }}</code></td>
                                 <td>
-                                    <form action="{{ core_url(adminPath ~ '/censorship/domains/delete/' ~ d.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.censorship.confirm_delete') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/censorship/domains/delete/' ~ d.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.censorship.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_censorship')|raw }}
                                         <button type="submit" class="btn btn-sm btn-outline-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

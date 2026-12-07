@@ -36,6 +36,43 @@ abstract class BaseController
         return new StorageService($this->app->getBasePath());
     }
 
+    /**
+     * Kullanıcı "staff" mı? Rolün is_staff bayrağı esas alınır (özel moderatör rolleri dahil);
+     * rol ilişkisi yüklenemezse yerleşik yönetici/moderatör kimliğine (1/2) geri düşer.
+     */
+    protected function isStaffUser($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        try {
+            $role = $user->role ?? null;
+        } catch (\Throwable $e) {
+            $role = null;
+        }
+        if ($role) {
+            return !empty($role->is_staff);
+        }
+        $rid = (int) ($user->role_id ?? 0);
+        return $rid === 1 || $rid === 2;
+    }
+
+    /** Moderatör CP'ye girebilir mi (mod.access_cp; admin her zaman). */
+    protected function canAccessModCp($user): bool
+    {
+        return $user instanceof User && \App\Services\Moderation\ModPermissionService::canAccessCp($user);
+    }
+
+    /**
+     * Şablon için yetenek haritası (lock, sticky, move, merge, split, delete, ..., any). Forum kapsamlıdır;
+     * forum verilmezse yalnızca global rol izinleri.
+     * @return array<string,bool>
+     */
+    protected function modCaps($user, ?Forum $forum = null): array
+    {
+        return \App\Services\Moderation\ModPermissionService::capsFor($user instanceof User ? $user : null, $forum);
+    }
+
     /** Render a theme view (Twig template) with data */
     protected function view(string $view, array $data = []): string
     {
@@ -46,6 +83,22 @@ abstract class BaseController
         }
     }
 
+    /**
+     * Eklentilerin 'member.profile_extras' filtresiyle eklediği profil bölümleri (anahtar => tanım).
+     * Tanım: label, icon, kind, count(userId), monthly(userId, since), stream(userId, limit), list(userId), list_view, list_title(name).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function profileExtras(): array
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $cache = (array) $this->app->hooks()->applyFilters('member.profile_extras', []);
+        }
+
+        return $cache;
+    }
+
     /** Render full page with header + content + footer (Twig). */
     protected function layout(string $contentView, array $data = [], bool $withSidebar = false): string
     {
@@ -53,16 +106,25 @@ abstract class BaseController
         $data['locale'] = $data['locale'] ?? $this->locale();
         $data['user'] = $data['user'] ?? $this->app->auth()->user();
         $user = $data['user'];
-        $rid = $user ? (int)($user->role_id ?? 0) : 0;
-        $data['isStaff'] = ($rid === 1 || $rid === 2);
+        $data['isStaff'] = $this->isStaffUser($user);
+        $data['request_uri'] = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') ? (string) ($_SERVER['REQUEST_URI'] ?? '') : '';
         $svc = $this->layoutService();
-        if ($data['isStaff']) {
-            $data['staffPendingReports'] = $svc->countPendingReports();
-            $data['staffPendingApprovals'] = $svc->countPendingApprovals();
+        $data['canAccessModCp'] = $this->canAccessModCp($user);
+        if ($data['canAccessModCp']) {
+            $data['staffPendingReports'] = $svc->countPendingReports($user);
+            $data['staffPendingApprovals'] = $svc->countPendingApprovals($user);
+            $data['staffPendingContent'] = $svc->countPendingContent($user);
         } else {
             $data['staffPendingReports'] = 0;
             $data['staffPendingApprovals'] = 0;
+            $data['staffPendingContent'] = 0;
         }
+        // Yönetim paneli erişimi + Mod CP menü haritası (tek kaynak: ModPermissionService).
+        // Şablonlar bağlantıları buna göre gösterir/gizler; bir kontrolcü kendi 'modNav'ını verdiyse o kazanır.
+        $data['canAccessPanel'] = $data['canAccessPanel'] ?? \App\Services\Moderation\ModPermissionService::canAccessPanel($user instanceof User ? $user : null);
+        $data['modNav'] = $data['modNav'] ?? ($data['canAccessModCp'] ? \App\Services\Moderation\ModPermissionService::navFor($user instanceof User ? $user : null) : []);
+        // Forum kapsamlı yetenekler; kontrolcü forum'a özel haritayı $data['modCaps'] ile verebilir (burada yalnız global varsayılan).
+        $data['modCaps'] = $data['modCaps'] ?? $this->modCaps($user);
         $messagesEnabled = $this->getSetting('messages_enabled', '1') === '1';
         $notificationsEnabled = $this->getSetting('notifications_enabled', '1') === '1';
         if ($user && ($messagesEnabled || $notificationsEnabled)) {
@@ -90,6 +152,8 @@ abstract class BaseController
         $data['social_show_sidebar'] = $this->getSetting('social_show_sidebar', '0') === '1';
         $data['site_name'] = $this->getSetting('seo_site_name', '') ?: core_config('app.name', 'MegaforBB');
         $data['seo_description'] = $this->getSetting('seo_description', '');
+        // Site GENELİ açıklama (footer "hakkında" kutusu): seo_description sayfaya özel meta açıklamayla (SeoPro, Blog) ezilir, footer onu kullanmamalı.
+        $data['site_description'] = $data['seo_description'];
         $data['seo_keywords'] = $this->getSetting('seo_keywords', '');
         $data['og_title'] = $this->getSetting('og_title', '') ?: $data['site_name'];
         $data['og_description'] = $this->getSetting('og_description', '') ?: $data['seo_description'];
@@ -107,7 +171,7 @@ abstract class BaseController
             $membersUrl = core_url('members');
             $tree = array_values(array_filter($tree, static fn ($t) => ($t['href'] ?? '') !== $membersUrl));
         }
-        $data['top_menu_items'] = $tree;
+        $data['top_menu_items'] = $this->markActiveMenu($tree);
         $footerMenuJson = $this->getSetting('footer_menu_items', '');
         $footerMenuRaw = $footerMenuJson !== '' ? (array) json_decode($footerMenuJson, true) : [];
         usort($footerMenuRaw, static fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
@@ -138,16 +202,7 @@ abstract class BaseController
         $data['footer_quick_links_items'] = $footerQuickLinksItems;
         $data['members_list_enabled'] = $membersListEnabled;
         $data['documentation_enabled'] = $this->getSetting('documentation_enabled', '0') === '1';
-        $idelistEnabled = $this->app->cache()->get('idelist.enabled');
-        if ($idelistEnabled === null) {
-            try {
-                $idelistEnabled = \App\Modules\Idelist\Models\IdelistSetting::getValue('module_enabled', '1') === '1';
-                $this->app->cache()->set('idelist.enabled', $idelistEnabled, 60);
-            } catch (\Throwable $e) {
-                $idelistEnabled = true;
-            }
-        }
-        $data['idelist_enabled'] = (bool) $idelistEnabled;
+        $data['profileExtras'] = $data['profileExtras'] ?? $this->profileExtras();
         $data['custom_css'] = $this->getSetting('custom_css', '');
         $postbitCustomCss = trim((string) $this->getSetting('postbit_simple_custom_css', ''));
         if ($postbitCustomCss !== '') {
@@ -227,12 +282,17 @@ abstract class BaseController
             $data['hero_visible'] = false;
             $data['portalPage'] = $this->getPortalPageSettings($data['site_name'] ?? '');
         } else {
-            $data['hero_visible'] = $data['hero_visible'] ?? ($this->getSetting('hero_visible', '1') !== '0');
+            // Konu / forum iç sayfalarında jenerik "Forumlar" hero şeridi katlama üstünü doldurmasın (yalnızca ana sayfada kalır).
+            $heroHiddenViews = ['showthread', 'forum_display', 'edit_history', 'topic/single_post', 'topic/private_topic', 'topics/create', 'topics/edit', 'topics/merge', 'topics/move', 'posts/edit'];
+            $data['hero_visible'] = $data['hero_visible'] ?? (!in_array($contentView, $heroHiddenViews, true) && $this->getSetting('hero_visible', '1') !== '0');
         }
+        $data['hero_h1'] = $contentView === 'index';
         $data['jquery_enabled'] = $this->getSetting('jquery_enabled', '1') === '1';
         $data['jquery_cdn_url'] = trim((string) $this->getSetting('jquery_cdn_url', ''));
         $data['ajax_enabled'] = $this->getSetting('ajax_enabled', '1') === '1';
+        $data['style_props_css'] = \Modules\Style\Services\StylePropertiesService::css((string) \App\Models\Setting::getCached('active_frontend_theme', 'default'));
         $data['editor_type'] = $this->normalizeEditorType($this->getSetting('post_editor', 'toast_ui'));
+        $data['editor_toolbar'] = \Modules\Editor\Services\EditorConfigService::toolbar($data['editor_type'], $this->getSetting(\Modules\Editor\Services\EditorConfigService::settingKey($data['editor_type']), ''));
         $data['pwa_enabled'] = $this->getSetting('pwa_enabled', '0') === '1';
         $data['pwa_theme_color'] = $this->getSetting('pwa_theme_color', '#1a252f');
         $data['pwa_background_color'] = $this->getSetting('pwa_background_color', '#ececec');
@@ -321,6 +381,108 @@ abstract class BaseController
         return $this->app->translator()->getLocale();
     }
 
+    /** İstek yolu (site köküne göre, sorgu ve baştaki/sondaki / olmadan). */
+    protected function currentSitePath(): string
+    {
+        $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+
+        return $this->relativeSitePath($path);
+    }
+
+    /** Taban dizini (app.url yolu) çıkarır; index.php ana sayfa sayılır. */
+    private function relativeSitePath(string $path): string
+    {
+        $base = trim((string) parse_url((string) core_url(''), PHP_URL_PATH), '/');
+        $p = trim($path, '/');
+        if ($base !== '' && ($p === $base || str_starts_with($p, $base . '/'))) {
+            $p = trim(substr($p, strlen($base)), '/');
+        }
+
+        return $p === 'index.php' ? '' : $p;
+    }
+
+    /** Menü bağlantısının site-içi yolu; dış alan adı / # / boş ise null. */
+    private function menuHrefPath(string $href): ?string
+    {
+        $href = trim($href);
+        if ($href === '' || $href[0] === '#') {
+            return null;
+        }
+        $u = parse_url($href);
+        if (!empty($u['host'])) {
+            $own = strtolower((string) parse_url((string) core_url(''), PHP_URL_HOST));
+            if ($own === '') {
+                $own = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?? '');
+            }
+            if (strtolower((string) $u['host']) !== $own) {
+                return null;
+            }
+        }
+
+        return $this->relativeSitePath((string) ($u['path'] ?? ''));
+    }
+
+    /**
+     * Üst menüde TEK etkin sekmeyi işaretler ('active' => true): tam eşleşme > en uzun yol öneki > forum/konu sayfalarında forum kökü.
+     * Alt öğesi eşleşen üst öğe de etkin olur. Bu tek hesap tüm temalar tarafından kullanılır.
+     *
+     * @param array<int, array<string, mixed>> $tree
+     * @return array<int, array<string, mixed>>
+     */
+    protected function markActiveMenu(array $tree): array
+    {
+        $cur = $this->currentSitePath();
+        $best = null;
+        $bestScore = 0;
+        foreach ($tree as $i => $item) {
+            $hrefs = [(string) ($item['href'] ?? '')];
+            foreach ((array) ($item['children'] ?? []) as $ch) {
+                $hrefs[] = (string) ($ch['href'] ?? '');
+            }
+            foreach ($hrefs as $h) {
+                $p = $this->menuHrefPath($h);
+                if ($p === null) {
+                    continue;
+                }
+                $score = 0;
+                if ($p === '') {
+                    $score = $cur === '' ? 1 : 0;
+                } elseif ($cur === $p) {
+                    $score = 1000 + strlen($p);
+                } elseif (str_starts_with($cur, $p . '/')) {
+                    $score = strlen($p);
+                }
+                if ($score > $bestScore) {
+                    $best = $i;
+                    $bestScore = $score;
+                }
+            }
+        }
+        if ($best === null && ($cur === 'forum' || str_starts_with($cur, 'forum/') || str_starts_with($cur, 'topic/'))) {
+            // Forum/konu sayfaları: yolu "forum" olan öğe yoksa index.php / ana sayfa öğesi ("Forumlar") etkin olur.
+            foreach ($tree as $i => $item) {
+                if (preg_match('~/index\.php/?$~', (string) ($item['href'] ?? ''))) {
+                    $best = $i;
+                    break;
+                }
+            }
+            if ($best === null) {
+                foreach ($tree as $i => $item) {
+                    if ($this->menuHrefPath((string) ($item['href'] ?? '')) === '') {
+                        $best = $i;
+                        break;
+                    }
+                }
+            }
+        }
+        foreach ($tree as $i => &$item) {
+            $item['active'] = ($i === $best);
+        }
+        unset($item);
+
+        return $tree;
+    }
+
     /** Known menu URLs → lang keys (footer + header items stored in Turkish in DB). */
     protected function menuLabelLangKeyForUrl(string $url): ?string
     {
@@ -340,7 +502,6 @@ abstract class BaseController
             'profile' => 'common.profile',
             'articles' => 'article.articles',
             'documentation' => 'documentation.title',
-            'idelist' => 'idelist.nav_label',
             'iletisim' => 'common.contact',
             'contact' => 'common.contact',
             'online' => 'online.page_title',
@@ -395,7 +556,7 @@ abstract class BaseController
 
     private function normalizeEditorType(string $value): string
     {
-        return in_array($value, ['toast_ui', 'tinymce', 'ckeditor'], true) ? $value : 'toast_ui';
+        return in_array($value, ['toast_ui', 'jodit', 'summernote'], true) ? $value : 'toast_ui';
     }
 
     /**

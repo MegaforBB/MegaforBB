@@ -5,28 +5,22 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Setting;
+use App\Services\Update\UpdateService;
 use App\Version;
 
 /**
- * Uzak sürüm kontrolü — GitHub (veya version_check_url) üzerindeki version.json ile
- * günlük cron ile karşılaştırma. Ayrıca sürüme ait manifest indirip
- * tüm dağıtım dosyaları için bütünlük kontrolü yapar.
+ * Sürüm kontrolü — uzak sunucu sorgusu Update\UpdateService'e aittir (imzalı manifest, GUNCELLEME.md);
+ * bu sınıf sonucu admin paneline taşır ve dosya bütünlüğü (FileVerificationService) kontrolünü yürütür.
  *
  * @version 1.1.3
  */
 class VersionCheckService
 {
-    private const SETTING_LATEST_REMOTE = 'latest_remote_version';
-    private const SETTING_LAST_CHECK_AT = 'last_version_check_at';
-    private const SETTING_REMOTE_JSON = 'version_check_remote_json';
     private const SETTING_FILE_VERIFICATION = 'version_file_verification';
     private const FILE_VERIFICATION_INTERVAL_SECONDS = 21600;
     private const ISSUE_SAMPLE_SIZE = 30;
 
-    public function __construct(
-        private readonly string $checkUrl,
-        private readonly ?string $basePath = null
-    )
+    public function __construct(private readonly ?string $basePath = null)
     {
     }
 
@@ -44,27 +38,16 @@ class VersionCheckService
             'error' => null,
         ];
 
-        $json = $this->fetchRemote();
-        if ($json === null || $json === '') {
-            $result['error'] = 'Uzak sürüm dosyası alınamadı.';
+        $check = UpdateService::check();
+        if ($check['error'] !== null) {
+            $result['error'] = (string) $check['error'];
             $result['message'] = $result['error'];
             return $result;
         }
 
-        $data = json_decode($json, true);
-        if (!is_array($data) || empty($data['version'])) {
-            $result['error'] = 'Geçersiz version.json yapısı.';
-            $result['message'] = $result['error'];
-            return $result;
-        }
-
-        $remoteVersion = (string) $data['version'];
+        $remoteVersion = (string) $check['latest'];
         $result['remote'] = $remoteVersion;
         $result['success'] = true;
-
-        Setting::setValue(self::SETTING_LATEST_REMOTE, $remoteVersion, 'system');
-        Setting::setValue(self::SETTING_LAST_CHECK_AT, (string) time(), 'system');
-        Setting::setValue(self::SETTING_REMOTE_JSON, $json, 'system');
 
         $fileStatus = $this->runOrReuseFileVerification($forceFileVerification);
         $result['file_verification'] = $fileStatus;
@@ -92,17 +75,13 @@ class VersionCheckService
     /** Admin panelde uyarı göstermek için: uzak sürüm güncel mi, yükseltme gerekli mi? */
     public static function isUpgradeAvailable(): bool
     {
-        $remote = Setting::getValue(self::SETTING_LATEST_REMOTE, '');
-        if ($remote === '') {
-            return false;
-        }
-        return version_compare($remote, Version::VERSION, '>');
+        return !empty(UpdateService::available()['newer']);
     }
 
     /** Admin'de gösterilecek: en güncel uzak sürüm. */
     public static function getLatestRemoteVersion(): ?string
     {
-        $v = Setting::getValue(self::SETTING_LATEST_REMOTE, '');
+        $v = (string) (UpdateService::available()['latest'] ?? '');
         return $v !== '' ? $v : null;
     }
 
@@ -126,13 +105,8 @@ class VersionCheckService
      */
     public static function getRemoteVersionPayload(): ?array
     {
-        $raw = Setting::getValue(self::SETTING_REMOTE_JSON, '');
-        if (!is_string($raw) || trim($raw) === '') {
-            return null;
-        }
-
-        $data = json_decode($raw, true);
-        return is_array($data) ? $data : null;
+        $a = UpdateService::available();
+        return !empty($a['latest']) ? ['version' => $a['latest'], 'released_at' => $a['released_at'] ?? null] : null;
     }
 
     /** Admin üst barda bütünlük uyarısı gerekip gerekmediğini döndürür. */
@@ -160,8 +134,8 @@ class VersionCheckService
     /** Son kontrol zamanı (timestamp). */
     public static function getLastCheckAt(): ?int
     {
-        $t = Setting::getValue(self::SETTING_LAST_CHECK_AT, '');
-        return $t !== '' ? (int) $t : null;
+        $t = strtotime((string) (UpdateService::available()['checked_at'] ?? ''));
+        return $t !== false ? $t : null;
     }
 
     private function runOrReuseFileVerification(bool $force): ?array
@@ -271,62 +245,6 @@ class VersionCheckService
         ];
     }
 
-    private function resolveManifestMeta(array $versionPayload, string $targetVersion): ?array
-    {
-        $manifestList = $versionPayload['manifests'] ?? null;
-        if (is_array($manifestList) && isset($manifestList[$targetVersion])) {
-            $entry = $this->normalizeManifestEntry($manifestList[$targetVersion]);
-            if ($entry !== null) {
-                return $entry;
-            }
-        }
-
-        $legacyUrl = isset($versionPayload['manifest_url']) ? trim((string) $versionPayload['manifest_url']) : '';
-        $legacyVersion = isset($versionPayload['version']) ? trim((string) $versionPayload['version']) : '';
-        if ($legacyUrl !== '' && ($legacyVersion === '' || $legacyVersion === $targetVersion)) {
-            return [
-                'url' => $legacyUrl,
-                'sha256' => isset($versionPayload['manifest_sha256']) ? trim((string) $versionPayload['manifest_sha256']) : null,
-            ];
-        }
-
-        return null;
-    }
-
-    private function normalizeManifestEntry(mixed $entry): ?array
-    {
-        if (is_string($entry)) {
-            $url = trim($entry);
-            if ($url === '') {
-                return null;
-            }
-            return [
-                'url' => $url,
-                'sha256' => null,
-            ];
-        }
-
-        if (!is_array($entry)) {
-            return null;
-        }
-
-        $url = isset($entry['url']) ? trim((string) $entry['url']) : '';
-        if ($url === '') {
-            return null;
-        }
-
-        $sha = isset($entry['sha256']) ? trim((string) $entry['sha256']) : '';
-        if ($sha === '' && isset($entry['hash'])) {
-            $sha = trim((string) $entry['hash']);
-        }
-        $sha = $sha !== '' ? strtolower($sha) : null;
-
-        return [
-            'url' => $url,
-            'sha256' => $sha,
-        ];
-    }
-
     private function resolveBasePath(): string
     {
         if (is_string($this->basePath) && trim($this->basePath) !== '') {
@@ -338,42 +256,5 @@ class VersionCheckService
         }
 
         return dirname(__DIR__, 2);
-    }
-
-    private function fetchRemote(): ?string
-    {
-        $url = $this->checkUrl;
-        if ($url === '') {
-            return null;
-        }
-
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            if ($ch === false) {
-                return null;
-            }
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_TIMEOUT => 10,
-                CURLOPT_USERAGENT => 'MegaforBB-VersionCheck/1.0',
-            ]);
-            $body = curl_exec($ch);
-            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($code >= 200 && $code < 300 && is_string($body)) {
-                return $body;
-            }
-            return null;
-        }
-
-        $ctx = stream_context_create([
-            'http' => [
-                'timeout' => 10,
-                'user_agent' => 'MegaforBB-VersionCheck/1.0',
-            ],
-        ]);
-        $body = @file_get_contents($url, false, $ctx);
-        return is_string($body) ? $body : null;
     }
 }

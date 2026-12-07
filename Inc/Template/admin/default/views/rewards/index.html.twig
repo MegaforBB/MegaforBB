@@ -24,13 +24,13 @@
                 <table class="table table-vcenter card-table table-striped">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.common.sort_order') }}</th>
-                            <th>{{ lang('admin.common.name') }}</th>
-                            <th>{{ lang('admin.rewards.min_posts') }}</th>
-                            <th>{{ lang('admin.rewards.min_reputation') }}</th>
-                            <th>{{ lang('admin.rewards.min_likes') }}</th>
-                            <th>{{ lang('admin.rewards.badge') }}</th>
-                            <th class="w-1">{{ lang('admin.common.actions') }}</th>
+                            <th scope="col">{{ lang('admin.common.sort_order') }}</th>
+                            <th scope="col">{{ lang('admin.common.name') }}</th>
+                            <th scope="col">{{ lang('admin.rewards.min_posts') }}</th>
+                            <th scope="col">{{ lang('admin.rewards.min_reputation') }}</th>
+                            <th scope="col">{{ lang('admin.rewards.min_likes') }}</th>
+                            <th scope="col">{{ lang('admin.rewards.badge') }}</th>
+                            <th scope="col" class="w-1">{{ lang('admin.common.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -57,7 +57,7 @@
                             <td>
                                 <div class="btn-list flex-nowrap">
                                     <a href="{{ core_url(adminPath ~ '/rewards/edit/' ~ r.id) }}" class="btn btn-sm btn-white">{{ lang('admin.common.edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/rewards/delete/' ~ r.id) }}" method="post" onsubmit="return confirm('{{ lang('admin.rewards.delete_confirm') }}');" style="display:inline;">
+                                    <form action="{{ core_url(adminPath ~ '/rewards/delete/' ~ r.id) }}" method="post" data-confirm="{{ lang('admin.rewards.delete_confirm')|e('html_attr') }}" data-confirm-type="danger" style="display:inline;">
                                         {{ core_csrf_field('admin_reward_delete')|raw }}
                                         <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

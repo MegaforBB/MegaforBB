@@ -46,7 +46,7 @@
                     <div class="d-flex flex-wrap gap-2">
                         <button type="submit" class="btn btn-primary">{{ lang('admin.twofa.save_btn') }}</button>
                         {% if hasAnswer %}
-                        <button type="submit" name="admin_twofa_disable" value="1" class="btn btn-outline-danger" onclick="return confirm({{ lang('admin.twofa.disable_confirm')|json_encode|raw }});">{{ lang('admin.twofa.disable_btn') }}</button>
+                        <button type="submit" name="admin_twofa_disable" value="1" class="btn btn-outline-danger" data-confirm="{{ lang('admin.twofa.disable_confirm')|e('html_attr') }}" data-confirm-type="danger">{{ lang('admin.twofa.disable_btn') }}</button>
                         {% endif %}
                     </div>
                 </form>

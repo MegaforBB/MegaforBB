@@ -485,3 +485,9 @@ a.post-ref:hover {
   50%  { transform: scale(1.55); opacity: 0.25; }
   100% { transform: scale(0.8); opacity: 0.8; }
 }
+
+/* Editörde Enter ile oluşan her paragraf, tipografi eklentisinin 1.25em boşluğuyla "boş satır" gibi görünüyordu.
+   Gönderi gövdesinde paragraf aralığı editördeki gibi sıkı tutulur (tüm temalar; theme.css'ten daha özgül). */
+div.prose p{margin-top:0;margin-bottom:.7em}
+div.prose ul,div.prose ol{margin-top:.5em;margin-bottom:.7em}
+div.prose>p:last-child,div.prose>*:last-child{margin-bottom:0}

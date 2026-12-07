@@ -1,0 +1,68 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'bans' %}
+
+{% block mod_title %}{{ core__('mw.title_bans') }}{% endblock %}
+
+{% block mod_actions %}
+{% if canBan %}
+<a href="{{ core_url('moderation/bans/new') }}" class="rounded bg-[#1a252f] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0f1720]">{{ core__('mw.a_new_ban') }}</a>
+{% endif %}
+{% endblock %}
+
+{% block mod_content %}
+<div class="mb-3 flex items-center gap-2 text-sm">
+  <a href="{{ core_url('moderation/bans') }}" class="rounded px-3 py-1.5 {{ filterOnly != 'active' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50' }}">{{ core__('mw.a_filter_all') }}</a>
+  <a href="{{ core_url('moderation/bans?only=active') }}" class="rounded px-3 py-1.5 {{ filterOnly == 'active' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50' }}">{{ core__('mw.a_filter_active') }}</a>
+</div>
+
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-x-auto">
+  <table class="min-w-full text-sm">
+    <thead class="bg-gray-50 text-left text-gray-600"><tr>
+      <th class="px-3 py-2">{{ core__('mw.col_user') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_reason') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_issued_by') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_date') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_expires') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_status') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_actions') }}</th>
+    </tr></thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for b in bans %}
+      <tr class="hover:bg-gray-50/50">
+        <td class="px-3 py-2"><a href="{{ core_url('moderation/users/' ~ b.user_id) }}" class="text-blue-700 hover:underline">{{ core_e(b.user) }}</a></td>
+        <td class="px-3 py-2">{{ core_e(b.reason) }}{% if b.public_reason %}<div class="text-xs text-gray-500">{{ core_e(b.public_reason) }}</div>{% endif %}</td>
+        <td class="px-3 py-2 text-gray-600">{{ core_e(b.banned_by ?? '—') }}</td>
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ b.created_at }}</td>
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ b.expires_at ?? core__('mw.st_permanent') }}</td>
+        <td class="px-3 py-2">
+          {% if b.is_active %}<span class="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">{{ core__('mw.st_active') }}</span>
+          {% elseif b.lifted_at %}<span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ core__('mw.st_lifted') }}</span>
+          {% else %}<span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ core__('mw.st_expired') }}</span>{% endif %}
+          {% if b.lifted_by %}<div class="text-xs text-gray-500">{{ core_e(b.lifted_by) }}</div>{% endif %}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          {% if canEdit and b.is_active %}
+          <a href="{{ core_url('moderation/bans/new?ban_id=' ~ b.id) }}" class="text-blue-700 hover:underline mr-2">{{ core__('mw.a_edit') }}</a>
+          <form method="post" action="{{ core_url('moderation/bans/' ~ b.id ~ '/lift') }}" class="inline" data-confirm="{{ core__('mw.a_lift_confirm')|e('html_attr') }}">
+            {{ core_csrf_field('mod_ban')|raw }}
+            <input type="hidden" name="reason" value="">
+            <button type="submit" class="text-red-700 hover:underline">{{ core__('mw.a_lift') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="px-3 py-6 text-center text-gray-500">{{ core__('mw.empty_bans') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-4 flex items-center gap-3 text-sm">
+  {% if page > 1 %}<a class="hover:underline" href="?only={{ filterOnly|url_encode }}&page={{ page - 1 }}">‹ {{ core__('mw.a_prev') }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }} ({{ total }})</span>
+  {% if page < pages %}<a class="hover:underline" href="?only={{ filterOnly|url_encode }}&page={{ page + 1 }}">{{ core__('mw.a_next') }} ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

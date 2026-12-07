@@ -61,7 +61,7 @@ class RemoteTrackerService
             $trackerUrl = self::trackerUrl();
 
             if ($respectDailyLock && self::isDailyLockActive($pingFile, $trackerUrl)) {
-                $result = ['success' => true, 'message' => 'Günlük ping zaten gönderildi.', 'skipped' => true];
+                $result = ['success' => true, 'message' => lang('admin.tracker.daily_ping_done'), 'skipped' => true];
                 self::log($result['message'] . ' [' . self::resolveDomain() . ']');
                 return $result;
             }

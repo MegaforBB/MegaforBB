@@ -25,6 +25,7 @@ class AdminRebuildController extends AdminController
         'reputations'  => 'Rebuild reaction scores',
         'polls'        => 'Rebuild poll data and option vote counts',
         'pages'        => 'Rebuild pages cache',
+        'avatar_repair' => 'Reset broken avatar links to initials avatars',
         'gravatars'    => 'Fetch Gravatars for users without avatar',
         'permissions'  => 'Clean unused permission combinations',
         'stats'        => 'Rebuild daily statistics',
@@ -74,6 +75,7 @@ class AdminRebuildController extends AdminController
                 'reputations' => $this->rebuildReputations(),
                 'polls'       => $this->rebuildPolls(),
                 'pages'       => $this->rebuildPages(),
+                'avatar_repair' => $this->rebuildAvatarRepair(),
                 'gravatars'   => $this->rebuildGravatars(),
                 'permissions' => $this->rebuildPermissions(),
                 'stats'       => $this->rebuildStats(),
@@ -127,8 +129,7 @@ class AdminRebuildController extends AdminController
     /** Version + file verification check (uses GitHub version.json + manifest). */
     private function rebuildVersionIntegrity(): array
     {
-        $checkUrl = core_config('app.version_check_url', Version::DEFAULT_VERSION_CHECK_URL);
-        $service = new VersionCheckService($checkUrl, $this->app->getBasePath());
+        $service = new VersionCheckService($this->app->getBasePath());
         $result = $service->runCheck(true);
 
         if (!($result['success'] ?? false)) {
@@ -316,6 +317,62 @@ class AdminRebuildController extends AdminController
     {
         $this->app->cache()->delete('sitemap_xml');
         return 1;
+    }
+
+    /**
+     * Avatar onarımı (yıkıcı değil):
+     *  - Dosyası gerçekten duran avatarlara dokunmaz.
+     *  - Kaydı boş/kırık olan kullanıcı için diskte u{id}_* avatar dosyası varsa (en yenisini) geri bağlar.
+     *  - Hiç dosyası bulunamayanın yolunu boşaltır; arayüz baş harf avatarı gösterir.
+     * Yükleme kökü StorageService ile aynıdır (storage_local_path); hiç avatar dosyası bulunamazsa hiçbir şeye dokunmaz.
+     */
+    private function rebuildAvatarRepair(): int
+    {
+        $storage = new \App\Services\StorageService(dirname(__DIR__, 2));
+        if ($storage->getDriver() !== 'local') {
+            return 0; // S3/R2: dosya yerelde aranmaz
+        }
+        $dir = dirname(__DIR__, 2) . '/' . $storage->getLocalUploadsRoot() . '/avatars';
+        $newest = []; // user id => [mtime, 'uploads/avatars/Y/m/dosya']
+        if (is_dir($dir)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if ($f->isFile() && preg_match('/^u(\d+)_/', $f->getFilename(), $m)) {
+                    $id = (int) $m[1];
+                    $mt = $f->getMTime();
+                    if (!isset($newest[$id]) || $mt > $newest[$id][0]) {
+                        $rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($dir))), '/');
+                        $newest[$id] = [$mt, 'uploads/avatars/' . $rel];
+                    }
+                }
+            }
+        }
+        if ($newest === []) {
+            return 0; // kök yanlış olabilir; güvenlik için hiçbir kaydı değiştirme
+        }
+        $count = 0;
+        foreach (DB::table('users')->get(['id', 'avatar_path']) as $u) {
+            $path = trim((string) $u->avatar_path);
+            if (str_starts_with($path, 'data:')) {
+                continue;
+            }
+            if (preg_match('#^(https?:)?//#i', $path)) {
+                // Uzak adres olduğu gibi kalır; yalnızca Gravatar ise ve yüklenmiş avatar dosyası diskte duruyorsa geri bağla
+                // (eski hatalı onarım adımı yüklenen avatarları silip yerlerine Gravatar yazmış olabilir).
+                if (!str_contains($path, 'gravatar.com/avatar') || !isset($newest[(int) $u->id])) {
+                    continue;
+                }
+            } elseif ($path !== '' && $storage->exists($path)) {
+                continue;
+            }
+            $new = $newest[(int) $u->id][1] ?? null;
+            if (($new === null && $path === '') || $new === $path) {
+                continue;
+            }
+            DB::table('users')->where('id', $u->id)->update(['avatar_path' => $new]);
+            $count++;
+        }
+        return $count;
     }
 
     private function rebuildGravatars(): int

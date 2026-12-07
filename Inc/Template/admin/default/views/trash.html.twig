@@ -12,7 +12,7 @@
             </div>
             {% if (user.role_id ?? 0) == 1 and (topics is not empty or posts is not empty) %}
             <div class="col-auto">
-                <form action="{{ core_url(adminPath ~ '/trash/empty') }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.trash.empty_confirm') }}');">
+                <form action="{{ core_url(adminPath ~ '/trash/empty') }}" method="post" class="d-inline" data-confirm="{{ lang('admin.trash.empty_confirm')|e('html_attr') }}" data-confirm-type="typed" data-confirm-word="delete">
                     {{ core_csrf_field('trash_empty')|raw }}
                     <button type="submit" class="btn btn-danger">
                         <i class="ti ti-trash me-1"></i>{{ lang('admin.trash.empty_btn') }}
@@ -37,11 +37,11 @@
                         <table class="table table-vcenter card-table">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.trash.table_id') }}</th>
-                                    <th>{{ lang('admin.trash.table_title') }}</th>
-                                    <th>{{ lang('admin.trash.table_deleted_by') }}</th>
-                                    <th>{{ lang('admin.trash.table_deleted_at') }}</th>
-                                    <th class="text-end">{{ lang('admin.common.actions') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_id') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_title') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_deleted_by') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_deleted_at') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.common.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -57,7 +57,7 @@
                                             <button type="submit" class="btn btn-sm btn-success">{{ lang('admin.trash.restore') }}</button>
                                         </form>
                                         {% if (user.role_id ?? 0) == 1 %}
-                                        <form action="{{ core_url(adminPath ~ '/trash/purge/topic/' ~ (t.id ?? 0)) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.trash.purge_topic_confirm') }}');">
+                                        <form action="{{ core_url(adminPath ~ '/trash/purge/topic/' ~ (t.id ?? 0)) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.trash.purge_topic_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                             {{ core_csrf_field('trash_action')|raw }}
                                             <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.trash.purge') }}</button>
                                         </form>
@@ -72,7 +72,7 @@
                     <div class="card-body">
                         <div class="text-muted text-center py-4">
                             <i class="ti ti-trash-off mb-2" style="font-size:32px;display:block"></i>
-                            Silinen konu bulunmuyor.
+                            {{ lang('admin.trash.no_deleted_topics')|e }}
                         </div>
                     </div>
                     {% endif %}
@@ -87,11 +87,11 @@
                         <table class="table table-vcenter card-table">
                             <thead>
                                 <tr>
-                                    <th>{{ lang('admin.trash.table_post_id') }}</th>
-                                    <th>{{ lang('admin.trash.table_topic') }}</th>
-                                    <th>{{ lang('admin.trash.table_deleted_by') }}</th>
-                                    <th>{{ lang('admin.trash.table_deleted_at') }}</th>
-                                    <th class="text-end">{{ lang('admin.common.actions') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_post_id') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_topic') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_deleted_by') }}</th>
+                                    <th scope="col">{{ lang('admin.trash.table_deleted_at') }}</th>
+                                    <th scope="col" class="text-end">{{ lang('admin.common.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -107,7 +107,7 @@
                                             <button type="submit" class="btn btn-sm btn-success">{{ lang('admin.trash.restore') }}</button>
                                         </form>
                                         {% if (user.role_id ?? 0) == 1 %}
-                                        <form action="{{ core_url(adminPath ~ '/trash/purge/post/' ~ (p.id ?? 0)) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.trash.purge_post_confirm') }}');">
+                                        <form action="{{ core_url(adminPath ~ '/trash/purge/post/' ~ (p.id ?? 0)) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.trash.purge_post_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                             {{ core_csrf_field('trash_action')|raw }}
                                             <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.trash.purge') }}</button>
                                         </form>

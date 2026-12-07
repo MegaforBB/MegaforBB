@@ -11,25 +11,25 @@
 {% set pmQuota = pmQuota ?? null %}
 
 <div class="flex flex-col md:flex-row rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden min-h-[calc(100vh-12rem)] max-h-none md:max-h-[720px]">
-  <aside class="w-full md:w-[30%] flex-shrink-0 border-b md:border-b-0 md:border-r border-gray-200 flex flex-col bg-slate-50/50 min-h-0 max-h-[min(42vh,320px)] md:max-h-none">
+  <aside aria-label="{{ core__('conv.page_title')|e('html_attr') }}" class="w-full md:w-[30%] flex-shrink-0 border-b md:border-b-0 md:border-r border-gray-200 flex flex-col bg-slate-50/50 min-h-0 max-h-[min(42vh,320px)] md:max-h-none">
     <div class="p-4 border-b border-gray-200 bg-white flex items-center justify-between gap-3 flex-shrink-0">
-      <h2 class="text-lg font-bold text-[#1a252f]">
-        <i class="fa-solid fa-inbox mr-2 text-[#1a252f]/70"></i>{{ core__('conv.page_title') }}
-      </h2>
-      <a href="{{ core_url('conversations/new') }}" class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-[#1a252f] hover:bg-[#172029] rounded-lg transition-colors">
-        <i class="fa-solid fa-pen-to-square"></i>
+      <h1 class="text-lg font-bold text-[#1a252f]">
+        <i class="fa-solid fa-inbox mr-2 text-[#1a252f]/70" aria-hidden="true"></i>{{ core__('conv.page_title') }}
+      </h1>
+      <a href="{{ core_url('conversations/new') }}" class="mfbb-act inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-[#1a252f] hover:bg-[#172029] rounded-lg transition-colors" aria-label="{{ core__('conv.new_message_btn')|e('html_attr') }}">
+        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
         <span class="hidden sm:inline">{{ core__('conv.new_message_btn') }}</span>
       </a>
     </div>
     <div class="p-3 border-b border-gray-200 bg-white space-y-2 flex-shrink-0">
       {% if convSuccess %}
-      <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ core_e(convSuccess) }}</div>
+      <div role="status" class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">{{ core_e(convSuccess) }}</div>
       {% endif %}
       {% if pmQuota %}{% include 'conversations/_pm_quota.html.twig' %}{% endif %}
       <form action="{{ core_url('conversations/purge') }}" method="post" onsubmit='return confirm({{ core__('conv.purge_inbox_confirm')|json_encode|raw }});'>
         {{ core_csrf_field('conversation_manage')|raw }}
         <button type="submit" class="w-full text-left text-xs font-medium text-red-700 hover:text-red-900 py-1.5 px-2 rounded-lg hover:bg-red-50 transition-colors">
-          <i class="fa-solid fa-trash-can mr-1.5"></i>{{ core__('conv.purge_inbox') }}
+          <i class="fa-solid fa-trash-can mr-1.5" aria-hidden="true"></i>{{ core__('conv.purge_inbox') }}
         </button>
       </form>
     </div>
@@ -46,24 +46,24 @@
       {% set cid = c.conversation_id ?? 0 %}
       {% set convUrl = core_url('conversations/' ~ conversation_url_path_by_id(cid)) %}
       {% set isActive = (cid == conversationId) %}
-      {% set otherName = otherUser.username ?? 'Kullanıcı' %}
-      {% set avatarUrl = (otherUser.avatar_path|default('')) != '' ? asset_url(otherUser.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(otherUser.username|default(''))|url_encode) ~ '&size=48&background=1a252f&color=fff') %}
-      {% set lastSnippet = (last and (last.body|default('')) != '') ? ((last.body|striptags)|slice(0, 50) ~ ((last.body|striptags)|length > 50 ? '…' : '')) : 'Mesaj yok' %}
+      {% set otherName = otherUser.username ?? core__('conv.default_user') %}
+      {% set avatarUrl = (otherUser.avatar_path|default('')) != '' ? asset_url(otherUser.avatar_path) : (avatar_fallback_url(otherUser.username|default(''))) %}
+      {% set lastSnippet = (last and (last.body|default('')) != '') ? ((last.body|striptags)|slice(0, 50) ~ ((last.body|striptags)|length > 50 ? '…' : '')) : core__('conv.no_message') %}
       {% set lastTime = (last and last.created_at|default('') != '') ? (last.created_at|time_ago) : '' %}
-      <a href="{{ convUrl }}" class="flex items-center gap-3 px-4 py-3 border-b border-gray-100 transition-colors {{ isActive ? 'bg-[#1a252f] text-white' : 'hover:bg-white' }}">
+      <a href="{{ convUrl }}"{% if isActive %} aria-current="page"{% endif %} class="flex items-center gap-3 px-4 py-3 border-b border-gray-100 transition-colors {{ isActive ? 'bg-[#1a252f] text-white' : 'hover:bg-white' }}">
         <img src="{{ core_e(avatarUrl) }}" alt="" class="w-12 h-12 rounded-full object-cover ring-2 flex-shrink-0 {{ isActive ? 'ring-white/50' : 'ring-white shadow' }}">
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-2">
             <span class="font-semibold truncate block {{ isActive ? 'text-white' : 'text-[#1a252f]' }}">{{ core_e(otherName) }}</span>
             {% if unread > 0 and not isActive %}
-            <span class="flex-shrink-0 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold text-white bg-[#1a252f] rounded-full">{{ unread > 99 ? '99+' : unread }}</span>
+            <span class="flex-shrink-0 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold text-white bg-[#1a252f] rounded-full">{{ unread > 99 ? '99+' : unread }}<span class="sr-only"> {{ core__('a11y.unread') }}</span></span>
             {% elseif lastTime %}
-            <span class="flex-shrink-0 text-xs {{ isActive ? 'text-white/80' : 'text-gray-400' }}">{{ lastTime }}</span>
+            <span class="flex-shrink-0 text-xs {{ isActive ? 'text-white/80' : 'text-gray-500' }}">{{ lastTime }}</span>
             {% endif %}
           </div>
           <p class="text-sm truncate mt-0.5 {{ isActive ? 'text-white/90' : 'text-gray-500' }}">{{ core_e(lastSnippet) }}</p>
         </div>
-        <i class="fa-solid fa-chevron-right text-xs flex-shrink-0 {{ isActive ? 'text-white/70' : 'text-gray-300' }}"></i>
+        <i class="fa-solid fa-chevron-right text-xs flex-shrink-0 {{ isActive ? 'text-white/70' : 'text-gray-300' }}" aria-hidden="true"></i>
       </a>
       {% endfor %}
       {% endif %}
@@ -73,11 +73,11 @@
   <section class="flex-1 flex flex-col min-h-[min(48vh,520px)] md:min-h-0 bg-white">
     {% if not other %}
     <div class="flex-1 flex items-center justify-center p-8 text-gray-500">
-      <p>Bu konuşmaya erişim yok.</p>
+      <p>{{ core__('conv.no_access') }}</p>
     </div>
     {% else %}
-    {% set otherName = other.username ?? 'Kullanıcı' %}
-    {% set otherAvatarUrl = (other.avatar_path|default('')) != '' ? asset_url(other.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(other.username|default(''))|url_encode) ~ '&size=48&background=1a252f&color=fff') %}
+    {% set otherName = other.username ?? core__('conv.default_user') %}
+    {% set otherAvatarUrl = (other.avatar_path|default('')) != '' ? asset_url(other.avatar_path) : (avatar_fallback_url(other.username|default(''))) %}
     {# Sohbet başlığı #}
     <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-200 bg-slate-50/50 flex-shrink-0">
       <a href="{{ core_url('member/' ~ (otherName|e('url'))) }}">
@@ -85,29 +85,29 @@
       </a>
       <div class="min-w-0 flex-1">
         <a href="{{ core_url('member/' ~ (otherName|e('url'))) }}" class="font-semibold text-[#1a252f] hover:underline">{{ core_e(otherName) }}</a>
-        <p class="text-xs text-gray-500">Özel mesaj</p>
+        <p class="text-xs text-gray-500">{{ core__('conv.private_message') }}</p>
       </div>
     </div>
 
     {% if convError %}
-    <div class="mx-4 mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{{ core_e(convError) }}</div>
+    <div role="alert" class="mx-4 mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{{ core_e(convError) }}</div>
     {% endif %}
 
     <div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-gray-100 bg-white text-xs flex-shrink-0">
       <form action="{{ core_url('conversations/' ~ convPath ~ '/hide') }}" method="post" class="inline" onsubmit='return confirm({{ core__('conv.hide_conversation_confirm')|json_encode|raw }});'>
         {{ core_csrf_field('conversation_manage')|raw }}
         <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium">
-          <i class="fa-regular fa-eye-slash"></i>{{ core__('conv.hide_conversation') }}
+          <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>{{ core__('conv.hide_conversation') }}
         </button>
       </form>
       {# form id aşağıdaki mesaj formuyla aynı; üstten seçilenleri silmek için (HTML5 form="" ilişkisi) #}
       <button type="submit" form="conv-delete-messages-form" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-red-800 bg-red-50 hover:bg-red-100 font-medium" title="{{ core__('conv.select_messages_hint')|e('html_attr') }}">
-        <i class="fa-solid fa-check-double"></i>{{ core__('conv.delete_selected') }}
+        <i class="fa-solid fa-check-double" aria-hidden="true"></i>{{ core__('conv.delete_selected') }}
       </button>
       <form action="{{ core_url('conversations/' ~ convPath ~ '/messages/purge-thread') }}" method="post" class="inline" onsubmit='return confirm({{ core__('conv.delete_all_in_thread_confirm')|json_encode|raw }});'>
         {{ core_csrf_field('conversation_manage')|raw }}
         <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 text-amber-900 bg-amber-50 hover:bg-amber-100 font-medium">
-          <i class="fa-solid fa-eraser"></i>{{ core__('conv.delete_all_in_thread') }}
+          <i class="fa-solid fa-eraser" aria-hidden="true"></i>{{ core__('conv.delete_all_in_thread') }}
         </button>
       </form>
     </div>
@@ -122,9 +122,10 @@
         {% endif %}
         {% for msg in messages %}
         {% set isMe = (msg.user_id ?? 0) == (user.id ?? 0) %}
-        {% set msgAvatarUrl = (msg.avatar_path|default('')) != '' ? asset_url(msg.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(msg.username|default(''))|url_encode) ~ '&size=40&background=1a252f&color=fff') %}
+        {% set msgAvatarUrl = (msg.avatar_path|default('')) != '' ? asset_url(msg.avatar_path) : (avatar_fallback_url(msg.username|default(''))) %}
         <div class="flex gap-2 items-start {{ isMe ? 'flex-row-reverse' : '' }}">
           <label class="flex-shrink-0 pt-1 cursor-pointer" title="{{ core__('conv.delete_selected')|e('html_attr') }}">
+            <span class="sr-only">{{ core__('conv.select_message') }}</span>
             <input type="checkbox" name="message_ids[]" value="{{ msg.id }}" class="rounded border-gray-300 text-[#1a252f] focus:ring-[#1a252f]/30">
           </label>
           <div class="flex gap-3 flex-1 min-w-0 {{ isMe ? 'flex-row-reverse' : '' }}">
@@ -134,7 +135,7 @@
                 {# ÖM: body_html eski sürümde HTML sanıtısı/Twig kalıntısı üretebiliyordu; gösterim her zaman ham metinden (kaçırılmış). #}
                 {{ core_e(msg.body|default(''))|nl2br|smileys|raw }}
               </div>
-              <p class="text-xs text-gray-400 mt-1 {{ isMe ? 'text-right' : '' }}">{{ msg.created_at|default('')|date('d.m.Y H:i') }}</p>
+              <p class="text-xs text-gray-500 mt-1 {{ isMe ? 'text-right' : '' }}">{{ msg.created_at|default('')|date('d.m.Y H:i') }}</p>
             </div>
           </div>
         </div>
@@ -142,7 +143,7 @@
       </div>
       <div class="px-4 py-2 border-t border-gray-100 bg-slate-50/50 flex-shrink-0">
         <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg transition-colors">
-          <i class="fa-solid fa-check-double"></i>{{ core__('conv.delete_selected') }}
+          <i class="fa-solid fa-check-double" aria-hidden="true"></i>{{ core__('conv.delete_selected') }}
         </button>
       </div>
     </form>
@@ -151,9 +152,10 @@
     <div class="p-4 border-t border-gray-200 bg-slate-50/30 flex-shrink-0">
       <form action="{{ core_url('conversations/' ~ convPath ~ '/reply') }}" method="post" class="flex gap-2">
         {{ core_csrf_field('conversation_reply')|raw }}
-        <textarea name="body" rows="2" class="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm resize-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]" required placeholder="Mesajınızı yazın..."></textarea>
-        <button type="submit" class="self-end px-4 py-3 text-sm font-medium text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl transition-colors flex-shrink-0">
-          <i class="fa-solid fa-paper-plane"></i>
+        <label for="conv-reply-body" class="sr-only">{{ core__('conv.reply_label') }}</label>
+        <textarea id="conv-reply-body" name="body" rows="2" class="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm resize-none focus:ring-2 focus:ring-[#1a252f]/20 focus:border-[#1a252f]" required placeholder="{{ core__('conv.reply_placeholder')|e('html_attr') }}"></textarea>
+        <button type="submit" aria-label="{{ core__('common.send')|e('html_attr') }}" class="self-end min-h-[44px] px-4 py-3 text-sm font-medium text-white bg-[#1a252f] hover:bg-[#172029] rounded-xl transition-colors flex-shrink-0">
+          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
         </button>
       </form>
     </div>

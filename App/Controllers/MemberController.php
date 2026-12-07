@@ -96,6 +96,7 @@ class MemberController extends BaseController
     {
         $user = resolve_member($username);
         if (!$user) {
+            $this->redirectOldUsername($username);
             http_response_code(404);
             return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
         }
@@ -118,7 +119,6 @@ class MemberController extends BaseController
         $stats = $this->getUserStats((int)$user->id);
         $isOwnProfile = $currentUser && (int)$currentUser->id === (int)$user->id;
         $reputationEnabled = $this->getSetting('reputation_enabled', '1') === '1';
-        $idelistEnabled = $this->isIdelistEnabled();
         $iBlockedThem = false;
         $theyBlockedMe = false;
         if ($currentUser && !$isOwnProfile) {
@@ -145,7 +145,7 @@ class MemberController extends BaseController
                 ->get()
                 ->map(function ($c) {
                     $a = $c->author;
-                    $avatarUrl = ($a && $a->avatar_path) ? asset_url($a->avatar_path) : ('https://ui-avatars.com/api/?name=' . rawurlencode($a->username ?? ''));
+                    $avatarUrl = ($a && $a->avatar_path) ? asset_url($a->avatar_path) : avatar_fallback_url($a->username ?? '');
                     return (object)[
                         'id' => $c->id,
                         'body_html' => $c->body_html ?? '',
@@ -159,7 +159,7 @@ class MemberController extends BaseController
         }
 
         $activityFilter = $_GET['filter'] ?? 'all';
-        if (!in_array($activityFilter, ['all', 'forum', 'articles', 'ideas'], true)) {
+        if (!in_array($activityFilter, $this->activityFilters(), true)) {
             $activityFilter = 'all';
         }
         $activityStream = $showFullProfile
@@ -184,7 +184,6 @@ class MemberController extends BaseController
             'pageTitle' => $user->username,
             'isOwnProfile' => $isOwnProfile,
             'reputationEnabled' => $reputationEnabled,
-            'idelistEnabled' => $idelistEnabled,
             'iBlockedThem' => $iBlockedThem,
             'theyBlockedMe' => $theyBlockedMe,
             'showFullProfile' => $showFullProfile,
@@ -214,6 +213,20 @@ class MemberController extends BaseController
             'total_views' => $stats->total_views,
             'viewers' => $viewers,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    /** Birleştirilmiş (silinmiş) hesabın eski kullanıcı adı: ana profile 301. */
+    private function redirectOldUsername(string $username): void
+    {
+        try {
+            $id = DB::table('user_username_history')->where('old_username', $username)->value('user_id');
+            $target = $id ? User::find((int) $id) : null;
+        } catch (\Throwable $e) {
+            return;
+        }
+        if ($target) {
+            $this->redirect(core_url('member/' . member_url_path($target)), 301);
+        }
     }
 
     protected function profileViewsTableExists(): bool
@@ -296,7 +309,7 @@ class MemberController extends BaseController
         return $rows->map(function ($r) {
             $avatarUrl = $r->avatar_path
                 ? asset_url($r->avatar_path)
-                : ('https://ui-avatars.com/api/?name=' . rawurlencode($r->username ?? ''));
+                : avatar_fallback_url($r->username ?? '');
             return (object) [
                 'id' => (int) $r->id,
                 'username' => $r->username,
@@ -355,31 +368,53 @@ class MemberController extends BaseController
         return '';
     }
 
-    protected function isIdelistEnabled(): bool
+    /** @return list<string> */
+    protected function activityFilters(): array
     {
-        try {
-            return \App\Modules\Idelist\Models\IdelistSetting::getValue('module_enabled', '1') === '1';
-        } catch (\Throwable $e) {
-            return false;
-        }
+        return array_merge(['all', 'forum', 'articles'], array_map('strval', array_keys($this->profileExtras())));
     }
-
     /** Forum konuları (topic + question). */
     protected function forumTopicsQuery(?int $viewerId, bool $isStaff, int $userId)
     {
-        return Topic::visibleToUserWithPrivacy($viewerId, $isStaff)
+        $query = Topic::visibleToUserWithPrivacy($viewerId, $isStaff)
             ->where('user_id', $userId)
             ->whereNull('deleted_at')
             ->where(fn ($q) => $q->whereIn('type', $this->getTopicListTypes())->orWhereNull('type'));
+
+        return $this->applyProfileTopicApprovalVisibility($query, $viewerId);
     }
 
     /** Makaleler (type = article). */
     protected function articleTopicsQuery(?int $viewerId, bool $isStaff, int $userId)
     {
-        return Topic::visibleToUserWithPrivacy($viewerId, $isStaff)
+        $query = Topic::visibleToUserWithPrivacy($viewerId, $isStaff)
             ->where('user_id', $userId)
             ->whereNull('deleted_at')
             ->whereRaw("COALESCE(type, 'topic') = 'article'");
+
+        return $this->applyProfileTopicApprovalVisibility($query, $viewerId);
+    }
+
+    /** Profil içeriği, forum listesindeki onay bekleyen konu görünürlüğüyle aynı kuralları izler. */
+    protected function applyProfileTopicApprovalVisibility($query, ?int $viewerId)
+    {
+        $modScope = \App\Services\Moderation\ModPermissionService::forumIdsFor(
+            $this->app->auth()->user(),
+            'mod.view_moderated'
+        );
+        if ($modScope === '*') {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($modScope, $viewerId) {
+            $q->where('is_approved', 1);
+            if ($viewerId) {
+                $q->orWhere('user_id', $viewerId);
+            }
+            if ($modScope) {
+                $q->orWhereIn('forum_id', $modScope);
+            }
+        });
     }
 
     /** Forum mesajları (makale dışı konulardaki yanıtlar). */
@@ -387,9 +422,13 @@ class MemberController extends BaseController
     {
         return Post::where('user_id', $userId)
             ->whereNull('deleted_at')
-            ->whereHas('topic', fn ($q) => $q->visibleToUserWithPrivacy($viewerId, $isStaff)
-                ->whereNull('deleted_at')
-                ->where(fn ($q2) => $q2->whereIn('type', $this->getTopicListTypes())->orWhereNull('type')));
+            ->where('is_approved', 1)
+            ->whereHas('topic', function ($q) use ($viewerId, $isStaff) {
+                $q->visibleToUserWithPrivacy($viewerId, $isStaff)
+                    ->whereNull('deleted_at')
+                    ->where(fn ($q2) => $q2->whereIn('type', $this->getTopicListTypes())->orWhereNull('type'));
+                $this->applyProfileTopicApprovalVisibility($q, $viewerId);
+            });
     }
 
     protected function getUserStats(int $userId): object
@@ -402,11 +441,12 @@ class MemberController extends BaseController
             ->where('is_first_post', 0)
             ->count();
         $articleCount = (int) $this->articleTopicsQuery($viewerId, $isStaff, $userId)->count();
-        $ideaCount = 0;
-        if ($this->isIdelistEnabled()) {
+        $extraCounts = [];
+        foreach ($this->profileExtras() as $key => $ex) {
             try {
-                $ideaCount = (int) \App\Modules\Idelist\Models\Idea::where('user_id', $userId)->count();
+                $extraCounts[$key] = (int) ($ex['count'])($userId);
             } catch (\Throwable $e) {
+                $extraCounts[$key] = 0;
             }
         }
         $postCount = $forumReplyCount;
@@ -417,7 +457,7 @@ class MemberController extends BaseController
         } catch (\Throwable $e) {
         }
         $u = User::where('id', $userId)->first(['reputation_positive', 'reputation_negative', 'reward_points', 'created_at']);
-        $contentCount = $topicCount + $forumReplyCount + $articleCount + $ideaCount;
+        $contentCount = $topicCount + $forumReplyCount + $articleCount + array_sum($extraCounts);
         $repGivenPositive = 0;
         $repGivenNegative = 0;
         $likedPostsCount = 0;
@@ -433,7 +473,7 @@ class MemberController extends BaseController
             'topic_count' => $topicCount,
             'forum_reply_count' => $forumReplyCount,
             'article_count' => $articleCount,
-            'idea_count' => $ideaCount,
+            'extra_counts' => $extraCounts,
             'content_count' => $contentCount,
             'like_count' => $likeCount,
             'liked_posts_count' => $likedPostsCount,
@@ -504,16 +544,11 @@ class MemberController extends BaseController
                 ->get()
         );
 
-        $ideas = array_fill(0, $months, 0);
-        if ($this->isIdelistEnabled()) {
+        $extraSeries = [];
+        foreach ($this->profileExtras() as $key => $ex) {
+            $extraSeries[$key] = array_fill(0, $months, 0);
             try {
-                $ideas = $mapCounts(
-                    \App\Modules\Idelist\Models\Idea::where('user_id', $userId)
-                        ->where('created_at', '>=', $since)
-                        ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as cnt")
-                        ->groupBy('ym')
-                        ->get()
-                );
+                $extraSeries[$key] = $mapCounts(($ex['monthly'])($userId, $since));
             } catch (\Throwable $e) {
             }
         }
@@ -537,7 +572,7 @@ class MemberController extends BaseController
 
         $content = [];
         for ($i = 0; $i < $months; $i++) {
-            $content[$i] = $topics[$i] + $posts[$i] + $articles[$i] + $ideas[$i];
+            $content[$i] = $topics[$i] + $posts[$i] + $articles[$i] + array_sum(array_column($extraSeries, $i));
         }
 
         $delta = static function (array $series): array {
@@ -555,18 +590,17 @@ class MemberController extends BaseController
             'topics' => $topics,
             'posts' => $posts,
             'articles' => $articles,
-            'ideas' => $ideas,
+            'extra' => $extraSeries,
             'likes' => $likes,
             'rep_received' => $repReceived,
-            'deltas' => (object) [
+            'deltas' => (object) ([
                 'content' => $delta($content),
                 'topics' => $delta($topics),
                 'posts' => $delta($posts),
                 'articles' => $delta($articles),
-                'ideas' => $delta($ideas),
                 'likes' => $delta($likes),
                 'rep_received' => $delta($repReceived),
-            ],
+            ] + array_map($delta, $extraSeries)),
         ];
     }
 
@@ -615,30 +649,10 @@ class MemberController extends BaseController
             ])
             ->all();
 
-        $ideas = [];
-        if ($this->isIdelistEnabled()) {
-            try {
-                $ideas = \App\Modules\Idelist\Models\Idea::where('user_id', $userId)
-                    ->orderByDesc('created_at')
-                    ->limit(5)
-                    ->get(['id', 'title', 'slug', 'created_at'])
-                    ->map(fn ($i) => (object) [
-                        'id' => $i->id,
-                        'title' => $i->title,
-                        'created_at' => $i->created_at?->format('d.m.Y H:i'),
-                        'context' => 'Idelist',
-                        'url' => core_url('idelist/' . ($i->slug ?? $i->id)),
-                    ])
-                    ->all();
-            } catch (\Throwable $e) {
-            }
-        }
-
         return (object) [
             'forum_topics' => $forumTopics,
             'forum_posts' => $forumPosts,
             'articles' => $articles,
-            'ideas' => $ideas,
         ];
     }
 
@@ -659,7 +673,7 @@ class MemberController extends BaseController
 
     protected function buildActivityStreamItems(int $userId, ?int $viewerId, bool $isStaff, string $filter, int $fetchCount): array
     {
-        if (!in_array($filter, ['all', 'forum', 'articles', 'ideas'], true)) {
+        if (!in_array($filter, $this->activityFilters(), true)) {
             $filter = 'all';
         }
         $fetchCount = max(1, min(120, $fetchCount));
@@ -720,22 +734,13 @@ class MemberController extends BaseController
             }
         }
 
-        if (($filter === 'all' || $filter === 'ideas') && $this->isIdelistEnabled()) {
+        foreach ($this->profileExtras() as $key => $ex) {
+            if ($filter !== 'all' && $filter !== (string) $key) {
+                continue;
+            }
             try {
-                foreach (\App\Modules\Idelist\Models\Idea::where('user_id', $userId)
-                    ->orderByDesc('created_at')
-                    ->limit($perType)
-                    ->get(['id', 'title', 'slug', 'created_at']) as $i) {
-                    $items[] = (object) [
-                        'kind' => 'idea',
-                        'title' => $i->title,
-                        'url' => core_url('idelist/' . ($i->slug ?? $i->id)),
-                        'context' => lang('member.contributions_ideas'),
-                        'excerpt' => null,
-                        'created_at' => $i->created_at?->format('d.m.Y H:i'),
-                        'sort_at' => $i->created_at?->format('Y-m-d H:i:s') ?? '',
-                        'type_label' => lang('member.contributions_ideas'),
-                    ];
+                foreach (($ex['stream'])($userId, $perType) as $it) {
+                    $items[] = $it;
                 }
             } catch (\Throwable $e) {
             }
@@ -767,7 +772,7 @@ class MemberController extends BaseController
             }
         }
         $filter = $_GET['filter'] ?? 'all';
-        if (!in_array($filter, ['all', 'forum', 'articles', 'ideas'], true)) {
+        if (!in_array($filter, $this->activityFilters(), true)) {
             $filter = 'all';
         }
         $offset = max(0, (int) ($_GET['offset'] ?? 0));
@@ -807,9 +812,10 @@ class MemberController extends BaseController
         return $this->memberListPage($username, 'articles');
     }
 
-    public function ideas(string $username): string
+    /** Eklenti profil bölümü sayfası (örn. /member/{kullanıcı}/ideas). */
+    public function extraSection(string $username, string $section): string
     {
-        return $this->memberListPage($username, 'ideas');
+        return $this->memberListPage($username, $section);
     }
 
     public function about(string $username): string
@@ -881,7 +887,6 @@ class MemberController extends BaseController
             'subscriptions' => $subscriptions,
             'pageTitle' => lang('member.subscriptions_page_title'),
             'reputationEnabled' => $reputationEnabled,
-            'idelistEnabled' => $this->isIdelistEnabled(),
         ], false);
     }
 
@@ -905,7 +910,6 @@ class MemberController extends BaseController
         $userId = (int)$user->id;
         $stats = $this->getUserStats($userId);
         $reputationEnabled = $this->getSetting('reputation_enabled', '1') === '1';
-        $idelistEnabled = $this->isIdelistEnabled();
         $isOwnProfile = $viewer && (int) $viewer->id === $userId;
         $netRep = (int) ($stats->reputation_net ?? 0);
         $rewardLevel = RewardLevel::forUser((int) ($stats->post_count ?? 0), $netRep, (int) ($stats->like_count ?? 0));
@@ -916,7 +920,6 @@ class MemberController extends BaseController
             'rewardLevel' => $rewardLevelData,
             'isOwnProfile' => $isOwnProfile,
             'reputationEnabled' => $reputationEnabled,
-            'idelistEnabled' => $idelistEnabled,
         ];
         if ($type === 'topics') {
             $items = $this->forumTopicsQuery($viewerId, $isStaff, $userId)
@@ -951,19 +954,14 @@ class MemberController extends BaseController
                 ->map(fn ($t) => (object)['id' => $t->id, 'title' => $t->title, 'slug' => $t->slug, 'view_count' => $t->view_count, 'created_at' => $t->created_at?->format('Y-m-d H:i:s'), 'url' => core_url('articles/' . article_url_path_by_id((int) $t->id))])->all();
             return $this->layout('member/articles', array_merge($layoutData, ['items' => $items, 'pageTitle' => lang('member.articles_page_title', ['name' => $user->username])]), false);
         }
-        if ($type === 'ideas') {
-            if (!$idelistEnabled) {
-                http_response_code(404);
-                return $this->layout('404', ['pageTitle' => lang('error.not_found')], false);
-            }
+        if (isset($this->profileExtras()[$type])) {
+            $ex = $this->profileExtras()[$type];
             $items = [];
             try {
-                $items = \App\Modules\Idelist\Models\Idea::where('user_id', $userId)
-                    ->orderByDesc('created_at')->limit(50)->get(['id', 'title', 'slug', 'vote_count', 'status', 'created_at'])
-                    ->map(fn ($i) => (object)['id' => $i->id, 'title' => $i->title, 'slug' => $i->slug, 'vote_count' => $i->vote_count, 'status' => $i->status, 'created_at' => $i->created_at?->format('Y-m-d H:i:s'), 'url' => core_url('idelist/' . ($i->slug ?? $i->id))])->all();
+                $items = ($ex['list'])($userId);
             } catch (\Throwable $e) {
             }
-            return $this->layout('member/ideas', array_merge($layoutData, ['items' => $items, 'pageTitle' => lang('member.ideas_page_title', ['name' => $user->username])]), false);
+            return $this->layout((string) $ex['list_view'], array_merge($layoutData, ['items' => $items, 'pageTitle' => ($ex['list_title'])($user->username)]), false);
         }
         if ($type === 'likes') {
             $items = Post::with('topic')
@@ -1036,7 +1034,7 @@ class MemberController extends BaseController
         $rewardLevel = RewardLevel::forUser((int) ($stats->post_count ?? 0), $netRep, (int) ($stats->like_count ?? 0));
         $rewardLevelData = $rewardLevel ? (object) ['id' => $rewardLevel->id, 'name' => $rewardLevel->name, 'badge_label' => $rewardLevel->badge_label, 'badge_icon' => $rewardLevel->badge_icon, 'badge_css' => $rewardLevel->badge_css] : null;
         $coverUrl = $user->cover_photo_path ? asset_url($user->cover_photo_path) : null;
-        $avatarUrl = $user->avatar_path ? asset_url($user->avatar_path) : ('https://ui-avatars.com/api/?name=' . rawurlencode($user->username ?? ''));
+        $avatarUrl = $user->avatar_path ? asset_url($user->avatar_path) : avatar_fallback_url($user->username ?? '');
 
         return $this->layout('member/stats', [
             'profileUser' => $user,
@@ -1045,7 +1043,6 @@ class MemberController extends BaseController
             'rewardLevel' => $rewardLevelData,
             'isOwnProfile' => $isOwnProfile,
             'reputationEnabled' => $reputationEnabled,
-            'idelistEnabled' => $this->isIdelistEnabled(),
             'coverUrl' => $coverUrl,
             'avatarUrl' => $avatarUrl,
             'pageTitle' => lang('member.stats_page_title', ['name' => $user->username]),
@@ -1092,6 +1089,12 @@ class MemberController extends BaseController
                 $postId = null;
                 $postRow = null;
             }
+        }
+        // Aynı üye aynı kişiye (aynı gönderi için) yalnızca bir kez itibar verebilir.
+        if (UserReputation::where('from_user_id', $current->id)->where('to_user_id', $target->id)->where('post_id', $postId)->exists()) {
+            $this->app->session()->getFlashBag()->add('rep_error', lang('member.rep_already_given'));
+            $this->redirect(core_url('member/' . member_url_path($target)));
+            return '';
         }
         $repDetails = ['value' => $value, 'target_username' => $username];
         if ($postId && $postRow) {

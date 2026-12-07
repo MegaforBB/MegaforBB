@@ -39,18 +39,18 @@
 {# Popüler kullanıcılar – vitrin kartları #}
 <section class="mfbb-showcase">
   <div class="mfbb-showcase__head">
-    <h2 class="mfbb-showcase__title">{{ core_e(tabLabels.popular_users ?? 'Popüler Kullanıcılar') }}</h2>
-    <a href="{{ core_url('forum') }}" class="mfbb-showcase__link">Tümünü Gör <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    <h2 class="mfbb-showcase__title">{{ core_e(tabLabels.popular_users ?? core__('portal.popular_users')) }}</h2>
+    <a href="{{ core_url('forum') }}" class="mfbb-showcase__link">{{ core__('portal.card_view_all') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
   </div>
   <div class="mfbb-showcase__grid mfbb-showcase__grid--users">
     {% set showcaseUserLimit = portalTabLimit|default(15) %}
     {% for u in (portalPopularUsers ?? [])|slice(0, showcaseUserLimit) %}
       {% set url = core_url('member/' ~ (u.username|default('')|e('url'))) %}
-      {% set avatarUrl = (u.avatar_path|default('')) != '' ? asset_url(u.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ (avatar_display_name(u.username|default(''))|url_encode) ~ '&size=96&background=random') %}
+      {% set avatarUrl = (u.avatar_path|default('')) != '' ? asset_url(u.avatar_path) : (avatar_fallback_url(u.username|default(''))) %}
       <a href="{{ url }}" class="mfbb-showcase-card mfbb-showcase-card--user">
         <div class="mfbb-showcase-card__avatar"><img src="{{ core_e(avatarUrl) }}" alt="" loading="lazy"></div>
         <span class="mfbb-showcase-card__name">{{ core_e(u.username|default('')) }}</span>
-        <span class="mfbb-showcase-card__meta">{{ (u.post_count ?? 0) }} paylaşım</span>
+        <span class="mfbb-showcase-card__meta">{{ (u.post_count ?? 0) }} {{ core__('portal.posts_suffix') }}</span>
       </a>
     {% endfor %}
   </div>
@@ -60,7 +60,7 @@
 <section class="mfbb-showcase">
   <div class="mfbb-showcase__head">
     <h2 class="mfbb-showcase__title">{{ core_e(tabLabels[firstVisibleTab] ?? 'Öne Çıkan İçerikler') }}</h2>
-    <a href="{{ core_url('forum') }}" class="mfbb-showcase__link">Tümünü Gör <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    <a href="{{ core_url('forum') }}" class="mfbb-showcase__link">{{ core__('portal.card_view_all') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
   </div>
   <div class="mfbb-showcase__grid">
     {% set topicTitleLimit = (sonOlaylarSettings.topic_title_limit ?? 60)|clamp(40, 80) %}

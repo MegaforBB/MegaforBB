@@ -1,0 +1,84 @@
+{#
+  Mod CP ortak kabuğu. Kullanım:
+    extends 'moderation/base.html.twig' + set modNavActive = 'reports'
+    (değerler: dashboard|reports|queue|approvals|log|warnings|bans|users)
+    ve mod_content bloğuna sayfa içeriği.
+  Değişkenler: modNavActive (string), modNav (opsiyonel; öğe=>bool; yoksa modCaps'ten türetilir),
+  staffPendingReports / staffPendingContent / staffPendingApprovals (rozet sayaçları, layout() verir).
+  Ek bloklar: mod_title (sayfa başlığı; varsayılan aktif öğe adı), mod_actions (başlık sağı).
+#}
+{% extends 'base.html.twig' %}
+
+{% set modNavActive = modNavActive ?? 'dashboard' %}
+{% set _caps = modCaps ?? {} %}
+{% set _nav = modNav ?? {
+  dashboard: true,
+  reports: _caps.view_reports ?? false,
+  queue: (_caps.view_moderated ?? false) or (_caps.approve ?? false) or (_caps.approve_post ?? false),
+  approvals: _caps.any ?? false,
+  log: _caps.any ?? false,
+  warnings: _caps.warn ?? false,
+  bans: _caps.ban ?? false,
+  suggestions: _caps.edit_post ?? false,
+  users: (_caps.user_notes ?? false) or (_caps.warn ?? false) or (_caps.ban ?? false) or (_caps.view_ip ?? false)
+} %}
+{% set _items = [
+  {k: 'dashboard', url: 'moderation', badge: 0},
+  {k: 'reports', url: 'moderation/reports', badge: staffPendingReports ?? 0},
+  {k: 'queue', url: 'moderation/queue', badge: staffPendingContent ?? 0},
+  {k: 'approvals', url: 'moderation/approvals', badge: staffPendingApprovals ?? 0},
+  {k: 'log', url: 'moderation/log', badge: 0},
+  {k: 'warnings', url: 'moderation/warnings', badge: 0},
+  {k: 'bans', url: 'moderation/bans', badge: 0},
+  {k: 'suggestions', url: 'moderation/suggestions', badge: 0},
+  {k: 'users', url: 'moderation/users', badge: 0}
+] %}
+
+{% block content %}
+{% set modError = flash('mod_error') %}
+{% set modOk = flash('mod_ok') %}
+<div class="mt-4 text-sm text-gray-600">
+  <nav aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
+    <ol class="flex items-center gap-2">
+      <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:underline">{{ core__('common.home') }}</a></li>
+      <li>›</li>
+      <li><a href="{{ core_url('moderation') }}" class="text-[#1a252f] hover:underline">{{ core__('modcp.title') }}</a></li>
+      {% if modNavActive != 'dashboard' %}<li>›</li><li class="text-gray-700">{{ core__('modcp.nav.' ~ modNavActive) }}</li>{% endif %}
+    </ol>
+  </nav>
+</div>
+
+<div class="mt-4 flex flex-col gap-4 md:flex-row md:items-start">
+  <aside class="md:w-56 md:shrink-0">
+    <div class="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden">
+      <h2 class="m-0 bg-[#1a252f] px-4 py-3 text-sm font-semibold text-white">{{ core__('modcp.title') }}</h2>
+      <nav aria-label="{{ core__('modcp.nav_label')|e('html_attr') }}">
+        <ul class="m-0 flex list-none flex-row flex-wrap p-0 md:flex-col">
+          {% for it in _items %}
+          {% if _nav[it.k] ?? false %}
+          {% set active = it.k == modNavActive %}
+          <li class="md:border-b md:border-gray-100 md:last:border-b-0">
+            <a href="{{ core_url(it.url) }}"{% if active %} aria-current="page"{% endif %}
+               class="flex items-center justify-between gap-2 px-4 py-2.5 text-sm {{ active ? 'bg-blue-50 font-semibold text-[#1a252f] border-l-4 border-blue-500' : 'text-gray-700 hover:bg-gray-50 border-l-4 border-transparent' }}">
+              <span>{{ core__('modcp.nav.' ~ it.k) }}</span>
+              {% if it.badge > 0 %}<span class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{{ it.badge > 99 ? '99+' : it.badge }}</span>{% endif %}
+            </a>
+          </li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </aside>
+
+  <section class="min-w-0 flex-1">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h1 class="m-0 text-xl font-semibold text-[#1a252f]">{% block mod_title %}{{ core__('modcp.nav.' ~ modNavActive) }}{% endblock %}</h1>
+      <div>{% block mod_actions %}{% endblock %}</div>
+    </div>
+    {% if modError %}<div role="alert" class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ core_e(modError) }}</div>{% endif %}
+    {% if modOk %}<div role="status" class="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ core_e(modOk) }}</div>{% endif %}
+    {% block mod_content %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

@@ -19,7 +19,7 @@ class AdminSystemSettingsController extends AdminController
     public function index(): string
     {
         $adminPath = env('ADMIN_PATH', 'admin');
-        header('Location: ' . core_url($adminPath . '/settings/general'), true, 302);
+        header('Location: ' . core_url($adminPath . '/options'), true, 302);
         exit;
     }
 
@@ -56,12 +56,6 @@ class AdminSystemSettingsController extends AdminController
             'forum_favicon_url' => $this->getSetting('forum_favicon_url', ''),
             'show_site_title_next_to_logo' => $this->getSetting('show_site_title_next_to_logo', '1') === '1',
             'maintenance_mode' => $this->getSetting('maintenance_mode', '0') === '1',
-            'registration_require_email_verification' => $this->getSetting('registration_require_email_verification', '0') === '1',
-            'registration_requires_approval' => $this->getSetting('registration_requires_approval', '0') === '1',
-            'registration_requires_invite' => $this->getSetting('registration_requires_invite', '0') === '1',
-            'registration_show_first_name' => $this->getSetting('registration_show_first_name', '1'),
-            'registration_show_last_name' => $this->getSetting('registration_show_last_name', '1'),
-            'profile_comments_enabled' => $this->getSetting('profile_comments_enabled', '1') === '1',
             'documentation_enabled' => $this->getSetting('documentation_enabled', '0') === '1',
             'social_facebook' => $this->getSetting('social_facebook', ''),
             'social_twitter' => $this->getSetting('social_twitter', ''),
@@ -86,8 +80,6 @@ class AdminSystemSettingsController extends AdminController
             'schema_json' => $this->getSetting('schema_json', ''),
             'schema_form' => $this->parseSchemaJsonForForm($this->getSetting('schema_json', '')),
             'robots_txt_content' => $this->getSetting('robots_txt_content', ''),
-            'custom_css' => $this->getSetting('custom_css', ''),
-            'custom_js' => $this->getSetting('custom_js', ''),
             'mail_driver' => $this->getSetting('mail_driver', 'smtp'),
             'smtp_host' => $this->getSetting('smtp_host', ''),
             'smtp_port' => $this->getSetting('smtp_port', '587'),
@@ -418,19 +410,24 @@ class AdminSystemSettingsController extends AdminController
             'seo_site_name', 'seo_description', 'seo_keywords',
             'og_title', 'og_description', 'og_image', 'og_type',
         ];
+        // Sayfada birden fazla küçük form aynı sekmeye (tab=seo) post ediyor; gönderilmeyen alan sıfırlanmasın.
         foreach ($keys as $key) {
-            $v = isset($_POST[$key]) ? trim((string) $_POST[$key]) : '';
+            if (!isset($_POST[$key])) {
+                continue;
+            }
+            $v = trim((string) $_POST[$key]);
             if ($key === 'og_type' && $v === '') {
                 $v = 'website';
             }
             $this->setSetting($key, $v, self::GROUP_SEO);
         }
-        $schemaJson = $this->buildSchemaJsonFromForm();
-        $this->setSetting('schema_json', $schemaJson, self::GROUP_SEO);
-
-        $this->setSetting('robots_txt_content', trim((string) ($_POST['robots_txt_content'] ?? '')), self::GROUP_SEO);
-        $this->setSetting('custom_css', trim((string) ($_POST['custom_css'] ?? '')), self::GROUP_SEO);
-        $this->setSetting('custom_js', trim((string) ($_POST['custom_js'] ?? '')), self::GROUP_SEO);
+        if (isset($_POST['schema_type'])) {
+            $this->setSetting('schema_json', $this->buildSchemaJsonFromForm(), self::GROUP_SEO);
+        }
+        if (isset($_POST['robots_txt_content'])) {
+            $this->setSetting('robots_txt_content', trim((string) $_POST['robots_txt_content']), self::GROUP_SEO);
+        }
+        // custom_css / custom_js tek sahibi: Görünüm > Tema ayarları (AdminThemeController).
     }
 
     /** Mevcut schema_json'dan form için değerleri çıkarır. */

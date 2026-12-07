@@ -1,0 +1,142 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'reports' %}
+
+{% block mod_title %}{{ core__('modq.report_title', { id: report.id ?? 0 }) }}{% endblock %}
+
+{% block mod_content %}
+{% set canHandle = caps.handle_reports ?? false %}
+{% set postDeleted = post and post.deleted_at is not null %}
+
+<div class="space-y-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ core_url('moderation/reports') }}" class="text-sm text-blue-700 hover:underline">‹ {{ core__('modq.back_to_reports') }}</a>
+    {% if topic %}
+      <a href="{{ core_url('topic/' ~ topic.id) }}" class="text-sm text-blue-700 hover:underline">{{ core__('modq.view_post') }} ↗</a>
+    {% endif %}
+  </div>
+
+  <div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-hidden">
+    <div class="px-4 py-3 border-b border-gray-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span class="font-semibold text-[#1a252f]">{{ core__('modq.report_for_post', { post: report.post_id ?? 0 }) }}</span>
+        {% if topic %}<span class="text-sm text-gray-600">— {{ core_e(topic.title) }}</span>{% endif %}
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        {% if report.status == 'pending' %}
+          <span class="inline-flex px-2 py-0.5 rounded font-medium bg-amber-100 text-amber-900">{{ core__('mod.status_pending') }}</span>
+        {% elseif report.status == 'reviewed' %}
+          <span class="inline-flex px-2 py-0.5 rounded font-medium bg-green-100 text-green-800">{{ core__('mod.status_reviewed') }}</span>
+        {% else %}
+          <span class="inline-flex px-2 py-0.5 rounded font-medium bg-gray-100 text-gray-700">{{ core__('mod.status_rejected') }}</span>
+        {% endif %}
+        {% if postDeleted %}<span class="inline-flex px-2 py-0.5 rounded font-medium bg-red-100 text-red-800">{{ core__('modq.rejected_badge') }}</span>{% endif %}
+      </div>
+    </div>
+
+    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 px-4 py-3 text-sm">
+      <div><dt class="text-gray-500">{{ core__('modq.reporter') }}</dt>
+        <dd>{% if report.reporter %}<a class="text-blue-700 hover:underline" href="{{ core_url('member/' ~ (report.reporter.username|url_encode)) }}">{{ core_e(report.reporter.username) }}</a>{% else %}—{% endif %}</dd></div>
+      <div><dt class="text-gray-500">{{ core__('modq.reported_author') }}</dt>
+        <dd>{% if author %}<a class="text-blue-700 hover:underline" href="{{ core_url('member/' ~ (author.username|url_encode)) }}">{{ core_e(author.username) }}</a>{% else %}—{% endif %}</dd></div>
+      <div><dt class="text-gray-500">{{ core__('modq.assigned_to') }}</dt>
+        <dd>{{ report.assignee ? core_e(report.assignee.username) : '—' }}</dd></div>
+      <div><dt class="text-gray-500">{{ core__('mod.table_date') }}</dt>
+        <dd>{{ report.created_at ? report.created_at|date('Y-m-d H:i') : '—' }}</dd></div>
+      {% if report.reviewed_at %}
+      <div><dt class="text-gray-500">{{ core__('modq.reviewed_at') }}</dt>
+        <dd>{{ report.reviewed_at|date('Y-m-d H:i') }}{% if report.reviewedByUser %} — {{ core_e(report.reviewedByUser.username) }}{% endif %}</dd></div>
+      {% endif %}
+      <div><dt class="text-gray-500">{{ core__('mod.table_status') }}</dt><dd>{{ core_e(forum.name ?? '') }}</dd></div>
+    </dl>
+
+    <div class="px-4 pb-3">
+      <dt class="text-sm text-gray-500">{{ core__('mod.table_reason') }}</dt>
+      <blockquote class="mt-1 border-l-2 border-gray-300 pl-3 text-sm text-gray-800">{{ (report.reason ?? '')|nl2br }}</blockquote>
+    </div>
+
+    {% if post %}
+    <div class="px-4 py-3 border-t border-gray-100">
+      <div class="text-xs text-gray-500 mb-1">{{ core__('mod.reported_message') }}{% if postDeleted %} — {{ core__('modq.rejected_badge') }}{% endif %}</div>
+      <div class="prose prose-sm max-w-none text-sm text-gray-800 max-h-64 overflow-auto">{{ post.body_html|raw }}</div>
+    </div>
+    {% else %}
+    <div class="px-4 py-3 border-t border-gray-100 text-sm text-gray-600">{{ core__('mod.post_missing') }}</div>
+    {% endif %}
+  </div>
+
+  {% if canHandle and report.status == 'pending' %}
+  <div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg p-4">
+    <h2 class="text-sm font-semibold text-[#1a252f] mb-3">{{ core__('mod.table_actions') }}</h2>
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+      <form method="post" action="{{ core_url('moderation/reports/' ~ report.id ~ '/assign') }}" class="inline">
+        {{ core_csrf_field('mod_report')|raw }}
+        <input type="hidden" name="to" value="me">
+        <button type="submit" class="rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50">{{ core__('modq.assign_me') }}</button>
+      </form>
+      {% if report.assigned_to %}
+      <form method="post" action="{{ core_url('moderation/reports/' ~ report.id ~ '/assign') }}" class="inline">
+        {{ core_csrf_field('mod_report')|raw }}
+        <input type="hidden" name="to" value="none">
+        <button type="submit" class="rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50">{{ core__('modq.unassign') }}</button>
+      </form>
+      {% endif %}
+      {% if author and caps.warn and canActOnAuthor %}
+      <a href="{{ core_url('moderation/warnings/new') }}?user_id={{ author.id }}&post_id={{ report.post_id }}" class="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100">{{ core__('modq.warn_author') }}</a>
+      {% endif %}
+      {% if post and not postDeleted and caps.delete_post %}
+      <form method="post" action="{{ core_url('post/' ~ post.id ~ '/delete') }}" class="inline" data-confirm="{{ core__('mod.dismiss_confirm')|e('html_attr') }}">
+        {{ core_csrf_field('mod_inline')|raw }}
+        <button type="submit" class="rounded border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100">{{ core__('modq.delete_post') }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <form method="post" action="{{ core_url('moderation/reports/' ~ report.id ~ '/resolve') }}" class="space-y-3">
+      {{ core_csrf_field('mod_report')|raw }}
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium text-gray-700" for="resolve-status">{{ core__('mod.table_status') }}</label>
+          <select id="resolve-status" name="status" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+            <option value="reviewed">{{ core__('modq.mark_reviewed') }}</option>
+            <option value="dismissed">{{ core__('modq.dismiss') }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700" for="resolve-note">{{ core__('modq.resolution_note') }}</label>
+          <input id="resolve-note" type="text" name="note" maxlength="500" placeholder="{{ core__('modq.resolution_note_ph')|e('html_attr') }}" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1.5 text-sm">
+        </div>
+      </div>
+      {% if post and not postDeleted and caps.delete_post %}
+      <label class="flex items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" name="post_action" value="delete_post" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600">
+        <span>{{ core__('modq.delete_post') }} — {{ core__('modq.delete_post_hint') }} {{ core__('modq.also_resolve_others') }}</span>
+      </label>
+      {% endif %}
+      <button type="submit" class="rounded bg-[#1a252f] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f1720]">{{ core__('mw.f_save') }}</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-hidden">
+    <h2 class="px-4 py-3 border-b border-gray-200 bg-slate-50 text-sm font-semibold text-[#1a252f]">{{ core__('modq.other_reports') }}</h2>
+    {% if others is empty %}
+    <div class="px-4 py-3 text-sm text-gray-600">{{ core__('modq.no_other_reports') }}</div>
+    {% else %}
+    <ul class="divide-y divide-gray-100 text-sm">
+      {% for o in others %}
+      <li class="px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <a href="{{ core_url('moderation/reports/' ~ o.id) }}" class="text-blue-700 hover:underline">#{{ o.id }}</a>
+          — {{ core_e(o.reporter ? o.reporter.username : '—') }}
+          <span class="text-gray-500">{{ o.created_at ? o.created_at|date('Y-m-d H:i') : '' }}</span>
+        </span>
+        <span class="text-xs {% if o.status == 'pending' %}text-amber-700{% else %}text-gray-500{% endif %}">
+          {% if o.status == 'pending' %}{{ core__('mod.status_pending') }}{% elseif o.status == 'reviewed' %}{{ core__('mod.status_reviewed') }}{% else %}{{ core__('mod.status_rejected') }}{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

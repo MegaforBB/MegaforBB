@@ -1,14 +1,14 @@
-﻿{% extends 'base.html.twig' %}
+{% extends 'base.html.twig' %}
 
 {% block content %}
 {% set topic = topic ?? null %}
 {% set forums = forums ?? [] %}
 {% set error = error ?? '' %}
 {% if not topic %}
-  <p class="p-4 text-gray-500">Konu bulunamadı.</p>
+  <p class="p-4 text-gray-500">{{ core__('thread.not_found') }}</p>
 {% else %}
 <div class="mt-4 text-sm text-gray-600">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
+  <nav aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-md shadow-sm px-4 py-2">
     <ol class="flex items-center gap-2">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
       <li>›</li>
@@ -32,13 +32,13 @@
     <form action="{{ core_url('topic/' ~ topic_url_path(topic) ~ '/move') }}" method="post" class="space-y-6">
       {{ core_csrf_field('move_topic')|raw }}
       <div>
-        <label for="forum_id" class="block text-sm font-medium text-gray-700 mb-1">Hedef Forum</label>
+        <label for="forum_id" class="block text-sm font-medium text-gray-700 mb-1">{{ core__('bulk.target_forum') }}</label>
         <select name="forum_id" id="forum_id" class="w-full border border-gray-300 rounded-md shadow-sm px-3 py-2" required>
           {% for f in forums %}
           <option value="{{ f.id ?? 0 }}" {{ (topic.forum_id ?? 0) == (f.id ?? 0) ? 'disabled' : '' }}>{{ core_e(f.name ?? '') }}</option>
           {% endfor %}
         </select>
-        <p class="mt-2 text-sm text-gray-500">Bu konuyu ve tüm cevaplarını yeni foruma taşımak istediğinizden emin misiniz?</p>
+        <p class="mt-2 text-sm text-gray-500">{{ core__('modi.move_note') }}</p>
       </div>
       <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
         <a href="{{ topic_url(topic) }}" class="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50">{{ core__('common.cancel') }}</a>

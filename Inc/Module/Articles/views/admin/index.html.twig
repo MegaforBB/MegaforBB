@@ -1,0 +1,96 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+<div class="page-header d-print-none"><div class="container-xl"><h2 class="page-title">{{ lang('admin.articles.title') }} <span class="text-muted fs-5">({{ total }})</span></h2></div></div>
+<div class="page-body"><div class="container-xl">
+    {% if flashOk %}<div class="alert alert-success">{{ flashOk }}</div>{% endif %}
+    {% if bulkFlash %}<div class="alert alert-info">{{ bulkFlash }}</div>{% endif %}
+    <p><a class="btn btn-outline-primary" href="{{ core_url('moderation/suggestions') }}">{{ lang('admin.contrib.review_link') }}{% if pendingSuggestions %} <span class="badge bg-red text-white">{{ pendingSuggestions }}</span>{% endif %}</a></p>
+
+    <div class="card mb-3"><div class="card-header"><h3 class="card-title">{{ lang('admin.articles.settings') }}</h3></div>
+        <form method="post" action="{{ core_url(adminPath ~ '/articles-admin/update') }}" class="card-body">
+            {{ csrf|raw }}
+            <label class="form-check mb-3"><input type="checkbox" class="form-check-input" name="article_comments_enabled" value="1"{{ s.comments ? ' checked' : '' }}> <span class="form-check-label">{{ lang('admin.portal.article_comments') }}</span></label>
+            <div class="mb-3"><label class="form-label">{{ lang('admin.portal.article_forum_label') }}</label>
+                <select name="article_forum_id" class="form-select"><option value="0">{{ lang('admin.portal.article_select_off') }}</option>
+                {% for f in articleForums %}<option value="{{ f.id }}"{{ s.forum == f.id ? ' selected' : '' }}>{{ f.name }}</option>{% endfor %}</select></div>
+            <div class="mb-3"><label class="form-label">{{ lang('admin.portal.articles_view') }}</label>
+                <select name="articles_view_mode" class="form-select"><option value="list"{{ s.view == 'list' ? ' selected' : '' }}>{{ lang('admin.portal.layout_list') }}</option><option value="grid"{{ s.view == 'grid' ? ' selected' : '' }}>{{ lang('admin.portal.layout_grid') }}</option></select></div>
+            <button class="btn btn-primary" type="submit">{{ lang('admin.common.save') }}</button>
+        </form>
+    </div>
+
+    <div class="card mb-3"><div class="card-header"><h3 class="card-title">{{ lang('admin.articles.categories') }}</h3></div>
+        <div class="card-body">
+            {% for c in categories %}<span class="badge bg-purple-lt me-1">{{ c.name }}</span>{% endfor %}
+            <div class="text-muted mt-2">{{ lang('admin.articles.categories_hint') }}</div>
+        </div>
+    </div>
+
+    <form method="get" class="mb-2 d-flex gap-2 align-items-center">
+        <label class="form-label m-0" for="af">{{ lang('admin.articles.col_forum') }}</label>
+        <select id="af" name="forum_id" class="form-select w-auto" onchange="this.form.submit()">
+            <option value="0">{{ lang('admin.articles.all_forums') }}</option>
+            {% for f in articleForums %}<option value="{{ f.id }}"{{ filterForum == f.id ? ' selected' : '' }}>{{ f.name }}</option>{% endfor %}
+        </select>
+    </form>
+
+    <form method="post" action="{{ core_url(adminPath ~ '/articles-admin/bulk') }}" id="art-bulk">
+        {{ csrf|raw }}
+        <div class="card mb-2"><div class="card-body d-flex flex-wrap gap-2 align-items-center py-2">
+            <span class="text-muted"><span id="art-sel">0</span> {{ lang('admin.articles.selected') }}</span>
+            <select name="action" id="art-action" class="form-select w-auto" required>
+                <option value="">{{ lang('admin.articles.bulk_action') }}</option>
+                <option value="move">{{ lang('admin.articles.act_move') }}</option>
+                <option value="lock">{{ lang('admin.articles.act_lock') }}</option>
+                <option value="unlock">{{ lang('admin.articles.act_unlock') }}</option>
+                <option value="delete">{{ lang('admin.articles.act_delete') }}</option>
+            </select>
+            <select name="target_forum_id" id="art-target" class="form-select w-auto" style="display:none">
+                <option value="">{{ lang('admin.articles.pick_target') }}</option>
+                {% for f in articleForums %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary" type="submit">{{ lang('admin.articles.apply') }}</button>
+        </div></div>
+
+        <div class="card"><div class="table-responsive">
+            <table class="table table-vcenter table-sm card-table">
+                <thead><tr>
+                    <th style="width:36px"><input type="checkbox" class="form-check-input" id="art-all" aria-label="{{ lang('admin.articles.select_all')|e('html_attr') }}"></th>
+                    <th scope="col">{{ lang('admin.articles.col_title') }}</th><th scope="col">{{ lang('admin.articles.col_author') }}</th>
+                    <th scope="col">{{ lang('admin.articles.col_forum') }}</th><th scope="col">{{ lang('admin.articles.col_date') }}</th>
+                    <th scope="col">{{ lang('admin.articles.col_views') }}</th>
+                </tr></thead>
+                <tbody>
+                {% for a in items %}
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input art-cb" name="ids[]" value="{{ a.id }}"></td>
+                        <td><a href="{{ core_url('article/' ~ a.id) }}">{{ a.title }}</a></td>
+                        <td>{{ a.user.username ?? '—' }}</td><td>{{ a.forum.name ?? '—' }}</td>
+                        <td>{{ a.created_at|date('Y-m-d H:i') }}</td><td>{{ a.view_count }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6" class="text-muted">{{ lang('admin.articles.empty') }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+    </form>
+    {% if pages > 1 %}<div class="mt-3">{% for p in 1..pages %}<a class="btn btn-sm {{ p == page ? 'btn-primary' : 'btn-outline-secondary' }}" href="{{ core_url(adminPath ~ '/articles-admin?page=' ~ p ~ (filterForum ? '&forum_id=' ~ filterForum : '')) }}">{{ p }}</a> {% endfor %}</div>{% endif %}
+</div></div>
+<script>
+(function () {
+  var f = document.getElementById('art-bulk'), all = document.getElementById('art-all'), cnt = document.getElementById('art-sel'),
+      act = document.getElementById('art-action'), tg = document.getElementById('art-target');
+  function cbs() { return f.querySelectorAll('.art-cb'); }
+  function upd() { var n = 0; cbs().forEach(function (c) { if (c.checked) n++; }); cnt.textContent = n; }
+  all.addEventListener('change', function () { cbs().forEach(function (c) { c.checked = all.checked; }); upd(); });
+  f.addEventListener('change', function (e) { if (e.target.classList.contains('art-cb')) upd(); });
+  act.addEventListener('change', function () { tg.style.display = act.value === 'move' ? '' : 'none'; tg.required = act.value === 'move'; });
+  f.addEventListener('submit', function (e) {
+    var n = parseInt(cnt.textContent, 10);
+    if (!n) { e.preventDefault(); return; }
+    if (act.value === 'delete' && !window.confirm({{ lang('admin.articles.confirm_delete')|json_encode|raw }})) e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

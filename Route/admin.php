@@ -10,6 +10,8 @@ return function (\Forecor\Core\Router $router) {
     // Admin Panel (Dynamic Route)
     $adminPath = env('ADMIN_PATH', 'admin');
     $router->get('/' . $adminPath, 'AdminController@index');
+    $router->get('/' . $adminPath . '/options', 'AdminOptionsController@index');
+    $router->get('/' . $adminPath . '/options/{group}', 'AdminOptionsController@group');
     $router->get('/' . $adminPath . '/api/search', 'AdminApiController@search');
 
     // Admin: Smiley / Emoji
@@ -77,6 +79,8 @@ return function (\Forecor\Core\Router $router) {
     $router->post('/' . $adminPath . '/users/update/{id}', 'AdminUserController@update');
     $router->post('/' . $adminPath . '/users/delete/{id}', 'AdminUserController@delete');
     $router->post('/' . $adminPath . '/users/bulk', 'AdminUserController@bulk');
+    $router->get('/' . $adminPath . '/users/merge', 'AdminUserController@mergeForm');
+    $router->post('/' . $adminPath . '/users/merge', 'AdminUserController@mergeRun');
 
     // Admin: Invitations
     $router->get('/' . $adminPath . '/invitations', 'AdminInvitationController@index');
@@ -160,19 +164,6 @@ return function (\Forecor\Core\Router $router) {
     $router->post('/' . $adminPath . '/file-verification/generate', 'AdminFileVerificationController@generateManifest');
     $router->post('/' . $adminPath . '/file-verification/sync', 'AdminFileVerificationController@syncManifest');
 
-    // Admin: Documentation
-    $router->get('/' . $adminPath . '/documentation-settings', 'AdminDocumentationController@index');
-    $router->post('/' . $adminPath . '/documentation-settings/update', 'AdminDocumentationController@update');
-    $router->post('/' . $adminPath . '/documentation-settings/sections/store', 'AdminDocumentationController@storeSection');
-    $router->get('/' . $adminPath . '/documentation-settings/sections/edit/{id}', 'AdminDocumentationController@editSection');
-    $router->post('/' . $adminPath . '/documentation-settings/sections/update/{id}', 'AdminDocumentationController@updateSection');
-    $router->post('/' . $adminPath . '/documentation-settings/sections/delete/{id}', 'AdminDocumentationController@deleteSection');
-    $router->post('/' . $adminPath . '/documentation-settings/sections/reorder', 'AdminDocumentationController@reorderSections');
-    $router->post('/' . $adminPath . '/documentation-settings/pages/reorder', 'AdminDocumentationController@reorderPages');
-    $router->post('/' . $adminPath . '/documentation-settings/pages/store', 'AdminDocumentationController@storePage');
-    $router->get('/' . $adminPath . '/documentation-settings/pages/edit/{id}', 'AdminDocumentationController@editPage');
-    $router->post('/' . $adminPath . '/documentation-settings/pages/update/{id}', 'AdminDocumentationController@updatePage');
-    $router->post('/' . $adminPath . '/documentation-settings/pages/delete/{id}', 'AdminDocumentationController@deletePage');
 
     // Admin: Son Olaylar
     $router->get('/' . $adminPath . '/son-olaylar', 'AdminSonOlaylarController@index');
@@ -287,6 +278,16 @@ return function (\Forecor\Core\Router $router) {
     $router->post('/' . $adminPath . '/backup/delete', 'AdminBackupController@delete');
     $router->post('/' . $adminPath . '/backup/delete-all', 'AdminBackupController@deleteAll');
 
+    // Admin: Sistem güncelleme (uzaktan tek tık)
+    $router->get('/' . $adminPath . '/update', 'AdminUpdateController@index');
+    $router->post('/' . $adminPath . '/update/check', 'AdminUpdateController@check');
+    $router->post('/' . $adminPath . '/update/start', 'AdminUpdateController@start');
+    $router->post('/' . $adminPath . '/update/channel', 'AdminUpdateController@channelStart');
+    $router->post('/' . $adminPath . '/update/migrate', 'AdminUpdateController@migrate');
+    $router->get('/' . $adminPath . '/update/status', 'AdminUpdateController@status');
+    $router->get('/' . $adminPath . '/update/releases', 'AdminUpdateController@releases_list');
+    $router->get('/' . $adminPath . '/update/releases/{version}', 'AdminUpdateController@release');
+
     // Admin: Communication Settings
     $router->get('/' . $adminPath . '/communication-settings', 'AdminCommunicationSettingsController@index');
     $router->post('/' . $adminPath . '/communication-settings/update', 'AdminCommunicationSettingsController@update');
@@ -305,16 +306,7 @@ return function (\Forecor\Core\Router $router) {
     $router->post('/' . $adminPath . '/trash/purge/{type}/{id}', 'AdminTrashController@purge');
     $router->post('/' . $adminPath . '/trash/empty', 'AdminTrashController@emptyTrash');
 
-    // Admin: Import
-    $router->get('/' . $adminPath . '/import', 'AdminImportController@index');
-    $router->post('/' . $adminPath . '/import/test-connection', 'AdminImportController@testSourceConnection');
-    $router->post('/' . $adminPath . '/import/clear-connection', 'AdminImportController@clearSourceConnection');
-    $router->post('/' . $adminPath . '/import/run-step', 'AdminImportController@runStep');
-    $router->post('/' . $adminPath . '/import/reset', 'AdminImportController@resetImport');
 
-    // Admin: Reset
-    $router->get('/' . $adminPath . '/reset', 'AdminResetController@index');
-    $router->post('/' . $adminPath . '/reset/execute', 'AdminResetController@execute');
 
     // Admin: Contact Messages (İletişim → Gelen mesajlar)
     $router->get('/' . $adminPath . '/contact', 'AdminContactController@index');
@@ -349,9 +341,4 @@ return function (\Forecor\Core\Router $router) {
     $router->post('/' . $adminPath . '/languages/set-default/{code}', 'AdminLanguageController@setDefault');
     $router->get('/' . $adminPath . '/languages/export/{code}', 'AdminLanguageController@export');
     $router->post('/' . $adminPath . '/languages/import', 'AdminLanguageController@import');
-    // Admin: License Management (Botble)
-    $router->get('/' . $adminPath . '/license', 'AdminLicenseController@index');
-    $router->post('/' . $adminPath . '/license/activate', 'AdminLicenseController@activate');
-    $router->post('/' . $adminPath . '/license/deactivate', 'AdminLicenseController@deactivate');
-    $router->post('/' . $adminPath . '/license/recheck', 'AdminLicenseController@recheck');
 };

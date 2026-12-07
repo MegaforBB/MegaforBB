@@ -178,7 +178,7 @@ class StorageSyncService
             $destDir = dirname($destFull);
             if (!is_dir($destDir)) {
                 if (!@mkdir($destDir, 0755, true)) {
-                    $errors[] = 'Dizin oluşturulamadı: ' . $destDir;
+                    $errors[] = lang('admin.storage_sync.err_mkdir', ['path' => $destDir]);
                     continue;
                 }
             }
@@ -186,7 +186,7 @@ class StorageSyncService
                 @unlink($fullSource);
                 $moved++;
             } else {
-                $errors[] = 'Kopyalanamadı: ' . $relative;
+                $errors[] = lang('admin.storage_sync.err_copy', ['path' => $relative]);
             }
         }
         return ['moved' => $moved, 'errors' => $errors];
@@ -243,7 +243,7 @@ class StorageSyncService
                         @unlink($srcFull);
                         $moved++;
                     } else {
-                        $errors[] = 'Kopyalanamadı: ' . $suffix;
+                        $errors[] = lang('admin.storage_sync.err_copy', ['path' => $suffix]);
                     }
                     break;
                 }

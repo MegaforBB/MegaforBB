@@ -1,5 +1,5 @@
 {% set crumbs = crumbs ?? [] %}
-<nav aria-label="Breadcrumb" class="ips-profile-breadcrumb">
+<nav aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}" class="ips-profile-breadcrumb">
   <ol class="ips-profile-breadcrumb__list">
     <li><a href="{{ core_url('') }}">{{ core__('common.home') }}</a></li>
     {% for crumb in crumbs %}

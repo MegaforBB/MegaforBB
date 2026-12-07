@@ -8,7 +8,7 @@
   <p class="p-4 text-gray-500">{{ core__('post.single_post_not_found') }}</p>
 {% else %}
 {% set topicUrl = (topic.type ?? '') == 'article' ? core_url(article_url_path_by_id(topic.id ?? 0)) : topic_url(topic) %}
-{% set avatarUrl = (post.is_banned|default(false)) ? banned_avatar_url() : ((post.avatar_path ?? '') is not empty ? asset_url(post.avatar_path) : ('https://ui-avatars.com/api/?name=' ~ avatar_display_name(post.username)|url_encode ~ '&size=100')) %}
+{% set avatarUrl = (post.is_banned|default(false)) ? banned_avatar_url() : ((post.avatar_path ?? '') is not empty ? asset_url(post.avatar_path) : (avatar_fallback_url(post.username))) %}
 
 <div class="max-w-5xl mx-auto px-4 py-8">
   <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -17,7 +17,7 @@
         <a href="{{ topicUrl }}" class="hover:underline">{{ core_e(topic.title) }}</a>
         <span class="text-gray-500 font-normal text-lg ml-2">{{ core__('post.single_post_subtitle') }}</span>
       </h1>
-      <nav class="flex text-sm text-gray-500 mt-2" aria-label="Breadcrumb">
+      <nav class="flex text-sm text-gray-500 mt-2" aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}">
         <ol class="inline-flex items-center space-x-1 md:space-x-3">
           <li><a href="{{ core_url('') }}" class="hover:text-amber-600"><i class="fa-solid fa-home mr-2"></i>{{ core__('common.home') }}</a></li>
           <li><i class="fa-solid fa-chevron-right text-[10px] mx-2"></i><a href="{{ core_url('forum/' ~ (topic.forum_slug ?? '')|e('url')) }}" class="hover:text-amber-600">{{ core_e(topic.forum_name ?? '') }}</a></li>

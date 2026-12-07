@@ -1,4 +1,4 @@
-﻿{% if poll and topic %}
+{% if poll and topic %}
 {% set currentUser = user ?? null %}
 {% set userVotes = userVotes ?? [] %}
 {% set totalVotes = totalVotes ?? 0 %}
@@ -25,7 +25,7 @@
         </span>
         {% endif %}
         <span class="text-xs text-gray-500">
-          <i class="fa-solid fa-users mr-1"></i>{{ totalVotes }} oy
+          <i class="fa-solid fa-users mr-1"></i>{{ lang('front.poll.votes_count', {count: totalVotes}) }}
         </span>
       </div>
     </div>
@@ -50,9 +50,9 @@
         </div>
         <div class="mt-4 flex items-center gap-3">
           <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-[#206bc4] rounded-lg hover:bg-[#1a5aad] transition-colors">
-            <i class="fa-solid fa-check"></i>Oy Ver
+            <i class="fa-solid fa-check"></i>{{ lang('front.poll.vote') }}
           </button>
-          {% if maxVotes > 1 %}<span class="text-xs text-gray-500">En fazla {{ maxVotes }} seçenek seçebilirsiniz.</span>{% endif %}
+          {% if maxVotes > 1 %}<span class="text-xs text-gray-500">{{ lang('front.poll.max_choices', {count: maxVotes}) }}</span>{% endif %}
         </div>
       </form>
 
@@ -70,7 +70,7 @@
                 {% if voted %}<i class="fa-solid fa-circle-check text-[#206bc4] mr-1.5"></i>{% endif %}
                 {{ core_e(opt.option_text) }}
               </span>
-              <span class="text-gray-500 font-medium tabular-nums">{{ count }} oy ({{ pct }}%)</span>
+              <span class="text-gray-500 font-medium tabular-nums">{{ lang('front.poll.option_votes', {count: count, pct: pct}) }}</span>
             </div>
             <div class="h-2.5 bg-gray-100 rounded-full overflow-hidden">
               <div class="h-full {{ barColor }} rounded-full transition-all duration-500 ease-out" style="width: {{ pct }}%"></div>
@@ -79,15 +79,15 @@
           {% endfor %}
         </div>
         <div class="mt-4 flex items-center justify-between">
-          <span class="text-sm text-gray-500"><i class="fa-solid fa-chart-bar mr-1"></i>Toplam {{ totalVotes }} oy</span>
+          <span class="text-sm text-gray-500"><i class="fa-solid fa-chart-bar mr-1"></i>{{ lang('front.poll.total_votes', {count: totalVotes}) }}</span>
           {% if showChangeBtn %}
           <button type="button" @click="changeMode = true" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#206bc4] bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
-            <i class="fa-solid fa-rotate"></i>Oyunu Değiştir
+            <i class="fa-solid fa-rotate"></i>{{ lang('front.poll.change_vote') }}
           </button>
           {% endif %}
           {% if not currentUser %}
           <a href="{{ core_url('login') }}" class="inline-flex items-center gap-1.5 text-xs text-amber-600 hover:underline">
-            <i class="fa-solid fa-lock"></i>Oy vermek için giriş yapın
+            <i class="fa-solid fa-lock"></i>{{ lang('front.poll.login_to_vote') }}
           </a>
           {% endif %}
         </div>
@@ -112,7 +112,7 @@
           </div>
           <div class="mt-4 flex items-center gap-3">
             <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-[#206bc4] rounded-lg hover:bg-[#1a5aad] transition-colors">
-              <i class="fa-solid fa-rotate"></i>Oyunu Güncelle
+              <i class="fa-solid fa-rotate"></i>{{ lang('front.poll.update_vote') }}
             </button>
             <button type="button" @click="changeMode = false" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">{{ core__('common.cancel') }}</button>
           </div>

@@ -35,11 +35,11 @@
                             </div>
                             <div class="col-sm-6 col-md-4">
                                 <label class="form-label required">{{ core_e(admin__('users.email')) }}</label>
-                                <input type="email" name="email" class="form-control" placeholder="{{ core_e(admin__('users.email')) }}" value="{{ core_e(editUser.email ?? '') }}" required>
+                                <input type="email" name="email" class="form-control" placeholder="{{ core_e(admin__('users.email')) }}" value="{{ core_e(editUser.email ?? '') }}" required{{ actorIsAdmin|default(true) ? '' : ' disabled' }}>
                             </div>
                             <div class="col-sm-6 col-md-4">
                                 <label class="form-label{{ isEdit ? '' : ' required' }}">{{ core_e(admin__('users.password')) }}{% if isEdit %} <small class="text-muted">{{ core_e(admin__('users.password_hint')) }}</small>{% endif %}</label>
-                                <input type="password" name="password" class="form-control" placeholder="{{ core_e(admin__('users.password')) }}" {{ isEdit ? '' : 'required' }}>
+                                <input type="password" name="password" class="form-control" placeholder="{{ core_e(admin__('users.password')) }}" {{ isEdit ? '' : 'required' }}{{ actorIsAdmin|default(true) ? '' : ' disabled' }}>
                             </div>
                             {% if hasProfileFields|default(false) %}
                             <div class="col-sm-6 col-md-4">
@@ -105,12 +105,12 @@
                             </div>
                             <div class="col-sm-6 col-md-4">
                                 <label class="form-label">{{ core_e(admin__('users.warning_points')) }}</label>
-                                <input type="number" name="warning_points" class="form-control border-warning" value="{{ editUser.warning_points ?? 0 }}" min="0">
+                                <input type="number" class="form-control border-warning" value="{{ editUser.warning_points ?? 0 }}" readonly disabled>
                                 <small class="text-muted">{{ core_e(admin__('users.warning_points_hint')) }}</small>
                             </div>
                             <div class="col-sm-6 col-md-4">
                                 <label class="form-label required">{{ core_e(admin__('users.role')) }}</label>
-                                <select name="role_id" class="form-select" required>
+                                <select name="role_id" class="form-select" required{{ actorIsAdmin|default(true) ? '' : ' disabled' }}>
                                     <option value="">{{ core_e(admin__('common.select')) }}</option>
                                     {% for role in roles %}
                                     <option value="{{ role.id }}" {{ (editUser.role_id ?? null) == role.id ? 'selected' : '' }}>{{ core_e(role.name) }}</option>

@@ -1,0 +1,25 @@
+{% extends 'moderation/base.html.twig' %}
+{% block mod_title %}{{ core__('contrib.review') }}{% endblock %}
+{% block mod_content %}
+{% include '@Contrib/_css.html.twig' %}
+<div class="cb" style="margin:0;max-width:none;padding:0">
+  <p class="muted">{{ core__('contrib.t_' ~ s.target_type) }} · {{ s.author.username ?? '—' }} · {{ s.created_at|date('Y-m-d H:i') }}{% if cur %} · <a href="{{ core_url(cur.url) }}">{{ core__('contrib.open_page') }}</a>{% endif %}</p>
+  {% if s.note %}<div class="cb-alert w">{{ s.note }}</div>{% endif %}
+  {% if not cur %}<div class="cb-alert e">{{ core__('contrib.err_not_found') }}</div>{% endif %}
+  {% if conflict and s.status == 'pending' %}<div class="cb-alert w">{{ core__('contrib.conflict_warn') }}</div>{% endif %}
+  <h2 style="font-size:1.1rem;margin:16px 0 6px">{{ core__('contrib.f_title') }}</h2>
+  <div class="cb-diff">{% for d in titleDiff %}<div class="{{ d.t == '+' ? 'p' : (d.t == '-' ? 'm' : 'c') }}">{{ d.t == '=' ? ' ' : d.t }} {{ d.l }}</div>{% endfor %}</div>
+  <h2 style="font-size:1.1rem;margin:16px 0 6px">{{ core__('contrib.f_body') }}</h2>
+  <div class="cb-diff">{% for d in diff %}<div class="{{ d.t == '+' ? 'p' : (d.t == '-' ? 'm' : 'c') }}">{{ d.t == '=' ? ' ' : d.t }} {{ d.l }}</div>{% endfor %}</div>
+  {% if s.status == 'pending' %}
+  <form method="post" action="{{ core_url('moderation/suggestions/' ~ s.id) }}" class="cb-card">
+    {{ core_csrf_field('contrib_mod')|raw }}
+    {% if conflict %}<label><input type="checkbox" name="force" value="1"> {{ core__('contrib.force') }}</label>{% endif %}
+    <label for="rn">{{ core__('contrib.review_note') }}</label>
+    <input type="text" id="rn" name="review_note" maxlength="500">
+    <p style="margin-top:14px"><button class="cb-btn ok" name="decision" value="accept"{% if not cur %} disabled{% endif %}>{{ core__('contrib.accept') }}</button>
+    <button class="cb-btn bad" name="decision" value="reject">{{ core__('contrib.reject') }}</button></p>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

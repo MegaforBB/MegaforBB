@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+// Çekirdek modüller (Inc/Module): composer autoload dosyaları güncellenmemiş olsa bile her giriş noktasında (web, cron, CLI) yüklenebilsin.
+spl_autoload_register(static function (string $c): void {
+    if (strncmp($c, 'Modules\\', 8) === 0) {
+        $f = dirname(__DIR__, 2) . '/Inc/Module/' . str_replace('\\', '/', substr($c, 8)) . '.php';
+        if (is_file($f)) {
+            require $f;
+        }
+    }
+});
+
 /**
  * Load config array by name. Config files live in Forecor/Config/*.php
  */

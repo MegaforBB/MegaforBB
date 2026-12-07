@@ -38,12 +38,12 @@
                 <table class="table table-vcenter card-table table-striped">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.reputations.date') }}</th>
-                            <th>{{ lang('admin.reputations.from') }}</th>
-                            <th>{{ lang('admin.reputations.to') }}</th>
-                            <th>{{ lang('admin.reputations.type') }}</th>
-                            <th>{{ lang('admin.reputations.comment') }}</th>
-                            <th class="w-1">{{ lang('admin.common.actions') }}</th>
+                            <th scope="col">{{ lang('admin.reputations.date') }}</th>
+                            <th scope="col">{{ lang('admin.reputations.from') }}</th>
+                            <th scope="col">{{ lang('admin.reputations.to') }}</th>
+                            <th scope="col">{{ lang('admin.reputations.type') }}</th>
+                            <th scope="col">{{ lang('admin.reputations.comment') }}</th>
+                            <th scope="col" class="w-1">{{ lang('admin.common.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,7 +60,7 @@
                             <td>
                                 <div class="btn-list flex-nowrap">
                                     <a href="{{ core_url(adminPath ~ '/reputations/edit/' ~ r.id) }}" class="btn btn-sm btn-white">{{ lang('admin.common.edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/reputations/delete/' ~ r.id) }}" method="post" onsubmit="return confirm('{{ lang('admin.reputations.delete_confirm') }}');" style="display:inline;">
+                                    <form action="{{ core_url(adminPath ~ '/reputations/delete/' ~ r.id) }}" method="post" data-confirm="{{ lang('admin.reputations.delete_confirm')|e('html_attr') }}" data-confirm-type="danger" style="display:inline;">
                                         {{ core_csrf_field('admin_rep_delete')|raw }}
                                         <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

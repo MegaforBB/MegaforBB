@@ -1,0 +1,31 @@
+<?php
+
+/** Yönetim süpürmesi: topics (i18n). */
+return [
+    'admin.topics.sort_id_desc' => 'ID (newest)',
+    'admin.topics.sort_id_asc' => 'ID (oldest)',
+    'admin.topics.sort_title_asc' => 'Title A–Z',
+    'admin.topics.sort_title_desc' => 'Title Z–A',
+    'admin.topics.sort_created_desc' => 'Created (newest)',
+    'admin.topics.sort_created_asc' => 'Created (oldest)',
+    'admin.topics.sort_last_post' => 'Last post',
+    'admin.topics.select_forum' => 'Select a forum',
+    'admin.topics.prefix_option' => '— Prefix —',
+    'admin.topics.prefix_none' => '— No prefix —',
+    'admin.topics.prefix' => 'Prefix',
+    'admin.topics.select_all' => 'Select all',
+    'admin.topics.slug' => 'Slug',
+    'admin.topics.slug_hint' => 'Updated automatically when the title is saved.',
+    'admin.topics.scheduled_at' => 'Scheduled publish date',
+    'admin.topics.body_hint' => 'Post content (rich text editor).',
+    'admin.topics.options' => 'Options',
+    'admin.topics.opt_sticky' => 'Pinned (stick to top)',
+    'admin.topics.opt_locked' => 'Locked',
+    'admin.topics.opt_private' => 'Private topic',
+    'admin.topics.opt_solved' => 'Solved (Q&A)',
+    'admin.topics.accepted_post_id' => 'Accepted answer (post ID)',
+    'admin.topics.optional_ph' => 'Can be left empty',
+    'admin.topics.tags_multi_hint' => 'Hold Ctrl/Cmd to select several. A maximum of 5 tags is recommended.',
+    'admin.topics.new_tags_hint' => 'You can add several new tags separated by commas or semicolons. They are created when you press Save.',
+    'admin.topics.editor_placeholder' => 'Write the post content...',
+];

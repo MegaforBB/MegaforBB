@@ -6,7 +6,7 @@
         <div class="row g-2 align-items-center">
             <div class="col">
                 <h2 class="page-title">{{ lang('admin.pages.title') }}</h2>
-                <div class="text-muted mt-1">{{ lang('admin.pages.description') }} URL: <code>page/slug</code></div>
+                <div class="text-muted mt-1">{{ lang('admin.pages.description') }} {{ lang('admin.pages.url_note')|e }} <code>page/slug</code></div>
             </div>
             <div class="col-auto">
                 <a href="{{ core_url(adminPath ~ '/pages/create') }}" class="btn btn-primary">{{ lang('admin.pages.new_page') }}</a>
@@ -23,11 +23,11 @@
                     <table class="table table-vcenter table-sm card-table mb-0">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.common.title') }}</th>
-                                <th>{{ lang('admin.pages.slug') }}</th>
-                                <th>{{ lang('admin.common.status') }}</th>
-                                <th>{{ lang('admin.pages.updated_at') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.common.title') }}</th>
+                                <th scope="col">{{ lang('admin.pages.slug') }}</th>
+                                <th scope="col">{{ lang('admin.common.status') }}</th>
+                                <th scope="col">{{ lang('admin.pages.updated_at') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -36,13 +36,13 @@
                                 <td><strong>{{ core_e(p.title) }}</strong></td>
                                 <td>
                                     <code>{{ core_e(p.slug) }}</code>
-                                    <a href="{{ core_url('page/' ~ p.slug) }}" target="_blank" class="ms-1 text-muted" title="{{ lang('admin.pages.preview') }}"><i class="ti ti-external-link small"></i></a>
+                                    <a href="{{ core_url('page/' ~ p.slug) }}" target="_blank" class="ms-1 text-muted" title="{{ lang('admin.pages.preview') }}" aria-label="{{ lang('admin.pages.preview') }}"><i aria-hidden="true" class="ti ti-external-link small"></i></a>
                                 </td>
                                 <td>{% if p.is_active %}<span class="badge bg-success">{{ lang('admin.pages.published') }}</span>{% else %}<span class="badge bg-secondary">{{ lang('admin.pages.draft') }}</span>{% endif %}</td>
                                 <td class="text-muted small">{{ p.updated_at ? (p.updated_at|date('d.m.Y H:i')) : '—' }}</td>
                                 <td>
                                     <a href="{{ core_url(adminPath ~ '/pages/edit/' ~ p.id) }}" class="btn btn-sm btn-ghost-secondary">{{ lang('admin.common.edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/pages/delete/' ~ p.id) }}" method="post" class="d-inline" onsubmit="return confirm('{{ lang('admin.pages.delete_confirm') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/pages/delete/' ~ p.id) }}" method="post" class="d-inline" data-confirm="{{ lang('admin.pages.delete_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_page_delete')|raw }}
                                         <button type="submit" class="btn btn-sm btn-ghost-secondary text-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

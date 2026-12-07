@@ -1,0 +1,31 @@
+{% extends 'moderation/base.html.twig' %}
+{% block mod_content %}
+<h1 class="text-xl font-semibold mb-4">{{ core__('modusers.title') }}</h1>
+{% for m in modError ?? [] %}<div role="alert" class="mb-3 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">{{ core_e(m) }}</div>{% endfor %}
+<form method="get" action="{{ core_url('moderation/users') }}" class="mb-4 flex gap-2 text-sm">
+  <input type="search" name="q" value="{{ q }}" maxlength="64" placeholder="{{ core__('modusers.search_ph')|e('html_attr') }}" aria-label="{{ core__('modusers.search_ph')|e('html_attr') }}" class="flex-1 rounded border border-gray-300 px-3 py-2">
+  <button type="submit" class="rounded border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-50">{{ core__('modusers.search') }}</button>
+</form>
+{% if q != '' %}
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-x-auto">
+<table class="min-w-full text-sm">
+  <thead class="bg-gray-50 text-left text-gray-600"><tr>
+    <th class="px-3 py-2">{{ core__('modusers.col_user') }}</th><th class="px-3 py-2">{{ core__('modusers.col_points') }}</th>
+    <th class="px-3 py-2">{{ core__('modusers.col_status') }}</th><th class="px-3 py-2">{{ core__('modusers.col_joined') }}</th>
+  </tr></thead>
+  <tbody class="divide-y divide-gray-100">
+  {% for u in users %}
+    <tr>
+      <td class="px-3 py-2"><a class="text-blue-700 hover:underline font-medium" href="{{ core_url('moderation/users/' ~ u.id) }}">{{ core_e(u.username) }}</a>{% if u.ip %} <span class="text-xs text-gray-500">{{ core_e(u.ip) }}</span>{% endif %}</td>
+      <td class="px-3 py-2">{{ u.warning_points }}</td>
+      <td class="px-3 py-2">{{ u.is_banned ? core__('modusers.banned') : core__('modusers.active') }}</td>
+      <td class="px-3 py-2">{{ u.created_at ? u.created_at|date('Y-m-d') : '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="px-3 py-6 text-center text-gray-500">{{ core__('modusers.none') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

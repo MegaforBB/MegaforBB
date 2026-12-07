@@ -1,0 +1,32 @@
+<?php
+
+/** Articles module admin screen */
+return [
+    'admin.menu.articles' => 'Articles',
+    'admin.articles.title' => 'Articles',
+    'admin.articles.categories' => 'Article categories',
+    'admin.articles.categories_hint' => 'To add or edit one, mark a category as "article category" in Forums.',
+    'admin.articles.col_title' => 'Title',
+    'admin.articles.col_author' => 'Author',
+    'admin.articles.col_forum' => 'Category / Forum',
+    'admin.articles.col_date' => 'Date',
+    'admin.articles.col_views' => 'Views',
+    'admin.articles.empty' => 'No articles yet.',
+    'admin.articles.settings' => 'Article settings',
+    'admin.articles.all_forums' => 'All article sections',
+    'admin.articles.selected' => 'selected',
+    'admin.articles.bulk_action' => 'Choose bulk action…',
+    'admin.articles.act_move' => 'Move to another article section',
+    'admin.articles.act_lock' => 'Lock',
+    'admin.articles.act_unlock' => 'Unlock',
+    'admin.articles.act_delete' => 'Delete',
+    'admin.articles.pick_target' => 'Target article section…',
+    'admin.articles.apply' => 'Apply',
+    'admin.articles.select_all' => 'Select all',
+    'admin.articles.confirm_delete' => 'Delete the selected articles?',
+    'admin.articles.bulk_invalid' => 'Could not apply (invalid selection, target or permission).',
+    'admin.articles.bulk_done' => ':n articles processed.',
+    'admin.forums.badge_article_cat' => 'Article category',
+    'admin.forums.badge_article_forum' => 'Article section',
+    'admin.forums.badge_forum_cat' => 'Forum category',
+];

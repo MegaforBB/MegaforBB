@@ -1,0 +1,182 @@
+/*!
+ * MegaforBB yönetim paneli 1.3.1: erişilebilirlik tabanı, kontrast tokenları,
+ * onay modalı, mobil çekmece. base.html.twig içindeki satır içi stilden SONRA yüklenir.
+ * Kontrast değerleri redesign/_t/contrast.js ile hesaplandı (WCAG 2.x).
+ */
+
+/* ---------- Tokenlar (kontrast düzeltmeleri) ---------- */
+:root {
+    /* #64748b / #edf2f7 = 4.23 idi -> #526071 = 5.70 */
+    --admin-muted: #526071;
+    /* Dekoratif ayırıcı (kart/satır çizgisi). Denetim/etkileşim kenarlıkları aşağıdaki strong ile 3:1+ */
+    --admin-border: #d3dbe5;
+    --admin-border-strong: #76828f;          /* beyaz 3.92, #edf2f7 3.48 */
+    --admin-focus: #1d5fb0;                  /* beyaz 6.33, #edf2f7 5.62 */
+    --admin-focus-w: 3px;
+    --admin-nav-indicator: #6aa8ff;          /* rail zemini 6.42 (eski #206bc4 = 2.94) */
+    --admin-touch: 44px;
+
+    /* Tabler köprüsü: #2fb344 beyaz üstü 2.74 idi -> #1f7a36 = 5.39 */
+    --tblr-success: #1f7a36;
+    --tblr-success-rgb: 31, 122, 54;
+    --tblr-muted: #526071;
+    --tblr-muted-rgb: 82, 96, 113;
+    --tblr-secondary: #526071;
+    --tblr-secondary-rgb: 82, 96, 113;
+    --tblr-secondary-color: #526071;
+    --tblr-border-color: #d3dbe5;
+}
+
+/* ---------- Odak: global :focus-visible (>= 3:1, 3px) ---------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.btn:focus-visible, .form-check-input:focus-visible, .nav-link:focus-visible, .dropdown-item:focus-visible {
+    outline: var(--admin-focus-w) solid var(--admin-focus);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+/* Koyu yüzeylerde açık halka (#8ebcff: rail 7.99, subnav 6.47) */
+.admin-rail :focus-visible, .admin-subnav :focus-visible, .adm-drawer :focus-visible {
+    outline-color: #8ebcff;
+}
+.admin-topbar-search input:focus-visible { outline: var(--admin-focus-w) solid var(--admin-focus); outline-offset: 1px; }
+.admin-rail-item:focus-visible { outline-offset: -3px; }
+.admin-subnav-list a:focus-visible { outline-offset: -3px; }
+[tabindex="-1"]:focus { outline: none; }
+
+/* Denetim kenarlıkları (UI bileşeni 3:1) */
+.form-control, .form-select, .form-check-input, .admin-topbar-link, .admin-topbar-search input,
+.input-group-text { border-color: var(--admin-border-strong); }
+.form-check-input:checked { border-color: transparent; }
+
+/* ---------- Hareket tercihi ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .spin { animation: none !important; }
+}
+
+/* ---------- Atla bağlantısı, yardımcılar ---------- */
+.adm-skip {
+    position: absolute; left: 8px; top: -64px; z-index: 3000;
+    background: #fff; color: var(--admin-focus); font-weight: 600;
+    padding: 12px 18px; border-radius: 8px; border: 2px solid var(--admin-focus);
+    text-decoration: none; transition: top .15s ease;
+}
+.adm-skip:focus { top: 8px; }
+.admin-topbar-title { margin: 0; line-height: 1.2; }
+.adm-scroll-lock { overflow: hidden; }
+.adm-search-ic { font-size: 14px; }
+.adm-search-grp { font-size: 11px; }
+
+/* ---------- Rail / alt menü ---------- */
+button.admin-rail-item { border: 0; background: none; font: inherit; appearance: none; -webkit-appearance: none; }
+.admin-rail-item { color: rgba(255,255,255,.78); }          /* .45 = 4.29 idi -> .78 = 9.96 */
+.admin-rail-item span { font-size: 11px; }
+.admin-rail-item:hover { color: #fff; }
+.admin-rail-item.active::before { background: var(--admin-nav-indicator); }
+.admin-subnav-header h3 { color: rgba(255,255,255,.72); }   /* 7.32 */
+.admin-subnav-list a { color: rgba(255,255,255,.78); }      /* 8.37 */
+/* Kapalı alt menü klavye ile odaklanamaz (visibility), açılış animasyonu korunur */
+.admin-subnav:not(.open) { visibility: hidden; transition: transform .25s cubic-bezier(.4,0,.2,1), visibility 0s linear .25s; }
+.admin-subnav.open { visibility: visible; }
+
+/* Tabler beyaz metinli rozetler ve uyarı kontrastı */
+.badge.bg-success, .btn-success { color: #fff; }
+.avatar.adm-avatar-letter { color: #fff; font-weight: 600; background-image: none; background-color: #206bc4; text-transform: uppercase; }
+.adm-av-0 { background-color: #1d5fb0 !important; } .adm-av-1 { background-color: #7a3e9d !important; }
+.adm-av-2 { background-color: #1f7a36 !important; } .adm-av-3 { background-color: #a8421a !important; }
+.adm-av-4 { background-color: #475467 !important; } .adm-av-5 { background-color: #0e7490 !important; }
+
+
+/* ---------- Dokunma hedefi (mobil) ---------- */
+@media (max-width: 991.98px) {
+    .admin-mobile-toggle { min-width: var(--admin-touch); min-height: var(--admin-touch); justify-content: center; border-radius: 8px; }
+    .admin-topbar-link, .admin-user-btn { min-width: var(--admin-touch); min-height: var(--admin-touch); }
+    .admin-rail { display: none !important; }       /* mobilde yerini çekmece alır; çift odak yok */
+    .admin-subnav { display: none !important; }
+    .table .btn-sm, .btn-list .btn-sm { min-height: 36px; }
+}
+@media (min-width: 992px) {
+    .adm-drawer, .admin-mobile-overlay { display: none !important; }
+}
+
+/* ---------- Mobil üst çubuk: taşma yok (320-767px), arama ikinci satırda tam genişlik ---------- */
+@media (max-width: 991.98px) {
+    .admin-main { min-width: 0; max-width: 100%; }
+    .admin-topbar { gap: 8px; }
+    .admin-topbar-left { min-width: 0; }
+    .admin-topbar-search input { min-width: 0; }
+    .admin-topbar-search { min-width: 0; }
+    .dropdown-item { min-height: var(--admin-touch); display: flex; align-items: center; }
+}
+@media (max-width: 767.98px) {
+    .admin-topbar { height: auto; min-height: 56px; padding: 8px 12px; flex-wrap: wrap; row-gap: 8px; }
+    .admin-topbar-left { flex: 1 1 0; }
+    .admin-topbar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .admin-topbar-right { display: contents; }
+    .admin-topbar-right > .dropdown { order: 2; }
+    .admin-topbar-search { order: 3; flex: 1 0 100%; max-width: 100%; }
+    .admin-topbar-search input { max-width: 100%; }
+    .admin-footer { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* ---------- Mobil çekmece ---------- */
+.adm-drawer {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 1060;
+    width: min(88vw, 340px); background: var(--admin-rail-bg, #1a252f); color: #fff;
+    display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform .25s cubic-bezier(.4,0,.2,1), visibility 0s linear .25s;
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+}
+.adm-drawer.is-open { transform: translateX(0); visibility: visible; transition: transform .25s cubic-bezier(.4,0,.2,1), visibility 0s; }
+.admin-mobile-overlay { z-index: 1055; }
+.adm-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid rgba(255,255,255,.12); flex-shrink: 0; }
+.adm-drawer-brand { font-weight: 700; font-size: 15px; color: #fff; text-decoration: none; padding: 10px 8px; border-radius: 6px; }
+.adm-drawer-close, .adm-drawer-group, .adm-drawer-link, .adm-drawer-action {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--admin-touch);
+    padding: 10px 16px; color: rgba(255,255,255,.9); text-decoration: none; background: none; border: 0;
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.adm-drawer-close { width: var(--admin-touch); justify-content: center; padding: 0; font-size: 22px; color: #fff; border-radius: 8px; }
+.adm-drawer-group > i:first-child, .adm-drawer-link > i:first-child, .adm-drawer-action > i:first-child { font-size: 20px; width: 24px; text-align: center; flex-shrink: 0; }
+.adm-drawer-group .adm-chev { margin-left: auto; transition: transform .2s ease; }
+.adm-drawer-group[aria-expanded="true"] .adm-chev { transform: rotate(180deg); }
+.adm-drawer-group:hover, .adm-drawer-link:hover, .adm-drawer-action:hover, .adm-drawer-close:hover { background: rgba(255,255,255,.08); color: #fff; text-decoration: none; }
+.adm-drawer-group.is-current, .adm-drawer-link[aria-current="page"] { background: rgba(106,168,255,.22); color: #fff; font-weight: 600; }
+.adm-drawer-sub { list-style: none; margin: 0; padding: 0 0 6px; background: rgba(0,0,0,.18); }
+.adm-drawer-sub[hidden] { display: none; }
+.adm-drawer-sub .adm-drawer-link { padding-left: 52px; font-size: 13.5px; color: rgba(255,255,255,.85); }
+.adm-drawer-sep { height: 1px; background: rgba(255,255,255,.12); margin: 8px 0; }
+.adm-drawer-label { padding: 8px 16px 2px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.72); font-weight: 600; }
+.adm-drawer form { margin: 0; }
+
+/* ---------- Onay modalı ---------- */
+.adm-modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.adm-modal[hidden] { display: none; }
+.adm-modal-backdrop { position: absolute; inset: 0; background: rgba(15,23,32,.6); }
+.adm-modal-dialog {
+    position: relative; width: 100%; max-width: 460px; background: #fff; color: var(--admin-text, #1e293b);
+    border-radius: 12px; box-shadow: 0 12px 32px rgba(16,24,40,.28); padding: 20px 22px 18px; outline: none;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+}
+.adm-modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.adm-modal-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; flex-shrink: 0; background: #fdecea; color: #b42318; }
+.adm-modal[data-type="warning"] .adm-modal-icon { background: #fff4e0; color: #8a5300; }
+.adm-modal-title { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.3; }
+.adm-modal-msg { margin: 0 0 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.adm-modal-detail { margin: 0 0 8px; padding: 8px 10px; background: #f1f4f8; border-radius: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.adm-modal-typed { margin: 10px 0 4px; }
+.adm-modal-typed label { display: block; font-weight: 500; margin-bottom: 6px; }
+.adm-modal-typed strong { font-family: ui-monospace, Consolas, monospace; background: #fdecea; color: #b42318; padding: 1px 6px; border-radius: 4px; }
+.adm-modal-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.adm-modal-foot .btn { min-height: var(--admin-touch); min-width: 96px; }
+.adm-modal-foot .btn:disabled { opacity: .55; cursor: not-allowed; }
+@media (min-width: 992px) { .adm-modal-foot .btn { min-height: 38px; } }
+@media (prefers-reduced-motion: no-preference) { .adm-modal.is-open .adm-modal-dialog { animation: adm-pop .14s ease-out; } }
+@keyframes adm-pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }

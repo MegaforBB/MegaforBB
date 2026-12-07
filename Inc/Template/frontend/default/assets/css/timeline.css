@@ -53,7 +53,7 @@
 }
 
 .mfbb-filter-field label {
-  font-size: 0.72rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -187,7 +187,7 @@
 }
 
 .mfbb-timeline-item__meta time {
-  font-size: 0.74rem;
+  font-size: var(--mfbb-text-xs);
   color: #64748b;
   white-space: nowrap;
 }
@@ -197,7 +197,7 @@
   align-items: center;
   border-radius: 999px;
   padding: 0.18rem 0.55rem;
-  font-size: 0.7rem;
+  font-size: var(--mfbb-text-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -254,7 +254,7 @@
 
 .mfbb-timeline-empty i {
   font-size: 1.6rem;
-  color: #94a3b8;
+  color: #64748b;
   margin-bottom: 0.45rem;
 }
 

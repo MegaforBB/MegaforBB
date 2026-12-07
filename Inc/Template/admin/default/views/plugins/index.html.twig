@@ -30,11 +30,11 @@
                     <table class="table table-vcenter table-sm card-table mb-0">
                         <thead>
                             <tr>
-                                <th>{{ lang('admin.plugins.plugin') }}</th>
-                                <th>{{ lang('admin.plugins.version') }}</th>
-                                <th>{{ lang('admin.plugins.directory') }}</th>
-                                <th>{{ lang('admin.common.status') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col">{{ lang('admin.plugins.plugin') }}</th>
+                                <th scope="col">{{ lang('admin.plugins.version') }}</th>
+                                <th scope="col">{{ lang('admin.plugins.directory') }}</th>
+                                <th scope="col">{{ lang('admin.common.status') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -65,13 +65,13 @@
                                         {{ core_csrf_field('admin_plugins_toggle')|raw }}
                                         <input type="hidden" name="id" value="{{ core_e(p.id) }}">
                                         {% if p.enabled %}
-                                        <button type="submit" class="btn btn-sm btn-ghost-secondary">{{ lang('admin.plugins.disable') }}</button>
+                                        <button type="submit" class="btn btn-sm btn-ghost-secondary" data-confirm="{{ lang('admin.confirm.plugin_disable')|e('html_attr') }}" data-confirm-type="danger">{{ lang('admin.plugins.disable') }}</button>
                                         {% else %}
                                         <button type="submit" class="btn btn-sm btn-primary">{{ lang('admin.plugins.enable') }}</button>
                                         {% endif %}
                                     </form>
                                     {% if p.has_uninstall is not empty %}
-                                    <form action="{{ core_url(adminPath ~ '/plugins/uninstall') }}" method="post" class="d-inline ms-1" onsubmit="return confirm('{{ lang('admin.plugins.uninstall_confirm') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/plugins/uninstall') }}" method="post" class="d-inline ms-1" data-confirm="{{ lang('admin.plugins.uninstall_confirm')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_plugins_uninstall')|raw }}
                                         <input type="hidden" name="id" value="{{ core_e(p.id) }}">
                                         <button type="submit" class="btn btn-sm btn-ghost-secondary text-danger">{{ lang('admin.plugins.uninstall') }}</button>

@@ -130,13 +130,12 @@ class AdminLanguageController extends AdminController
             return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
         }
 
-        $code       = trim($_POST['code'] ?? '');
+        $code       = strtolower(trim($_POST['code'] ?? ''));
         $name       = trim($_POST['name'] ?? '');
         $nativeName = trim($_POST['native_name'] ?? '');
         $direction  = ($_POST['direction'] ?? 'ltr') === 'rtl' ? 'rtl' : 'ltr';
-        $copyFrom   = trim($_POST['copy_from'] ?? '');
 
-        if ($code === '' || $name === '') {
+        if ($code === '' || $name === '' || !preg_match('/^[a-z]{2,5}$/', $code) || Language::where('code', $code)->exists()) {
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('error', lang('admin.common.error'));
             return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages/create'));
         }
@@ -153,37 +152,6 @@ class AdminLanguageController extends AdminController
                 'is_default'  => false,
             ]);
 
-            // Copy translations from an existing language
-            if ($copyFrom !== '' && $copyFrom !== $code) {
-                $sourceLines = LanguageLine::where('locale', $copyFrom)->get();
-                foreach ($sourceLines as $line) {
-                    LanguageLine::create([
-                        'locale' => $code,
-                        'group'  => $line->group,
-                        'key'    => $line->key,
-                        'value'  => $line->value,
-                    ]);
-                }
-            }
-
-            // Import keys from language file into DB if present
-            $filePath = $this->app->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $code . '.php';
-            if (is_file($filePath)) {
-                $fileLines = require $filePath;
-                if (is_array($fileLines)) {
-                    foreach ($fileLines as $key => $value) {
-                        $parts = explode('.', $key, 2);
-                        $group = $parts[0] ?? 'general';
-                        $lineKey = $parts[1] ?? $key;
-
-                        LanguageLine::updateOrCreate(
-                            ['locale' => $code, 'group' => $group, 'key' => $lineKey],
-                            ['value' => $value]
-                        );
-                    }
-                }
-            }
-
             DB::commit();
 
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('success', lang('admin.languages.created'));
@@ -195,127 +163,147 @@ class AdminLanguageController extends AdminController
         return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
     }
 
-    /** Translation edit page */
+    /** Çeviri düzenleme: sunucu tarafı arama + filtre + sayfalama. Düzenlemeler DB override olarak saklanır (dosyalara yazılmaz). */
     public function edit(string $code): string
     {
+        $adminPath = env('ADMIN_PATH', 'admin');
+        $t = $this->app->translator();
+        if (!$t->isSupported($code)) {
+            return $this->redirect(core_url($adminPath . '/languages'));
+        }
         $language = null;
         try {
             $language = Language::where('code', $code)->first();
         } catch (\Throwable $e) {
         }
-
-        // If not in DB but file exists, create virtual Language object
         if (!$language) {
-            $filePath = $this->app->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $code . '.php';
-            if (!is_file($filePath)) {
-                return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
-            }
             $language = (object) [
-                'code'        => $code,
-                'name'        => strtoupper($code),
-                'native_name' => strtoupper($code),
-                'direction'   => 'ltr',
-                'is_active'   => true,
-                'is_default'  => ($code === core_config('app.locale', 'tr')),
+                'code' => $code, 'name' => strtoupper($code), 'native_name' => strtoupper($code),
+                'direction' => 'ltr', 'is_active' => true, 'is_default' => false,
             ];
         }
 
-        $defaultLocale = (string) $this->app->getSetting('default_locale', core_config('app.locale', 'tr'));
-        if ($defaultLocale === '' || !preg_match('/^[a-z]{2,5}$/', $defaultLocale)) {
-            $defaultLocale = core_config('app.locale', 'tr');
+        $ref = $code === 'en' ? 'tr' : 'en';
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $filter = (string) ($_GET['filter'] ?? 'all');
+        if (!in_array($filter, ['all', 'untranslated', 'custom', 'admin', 'front'], true)) {
+            $filter = 'all';
         }
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $per = 100;
 
-        $translator = $this->app->translator();
-        $defaultTranslations = $translator->all($defaultLocale);
-        $currentTranslations = $translator->all($code);
+        $defaults = $t->defaults($code);
+        $overrides = $t->overrides($code);
+        $effective = $t->all($code);
+        $refLines = $t->all($ref);
+        $keys = array_keys($refLines + $effective);
+        sort($keys);
 
-        // Tüm bilinen anahtarlar
-        $allKeys = array_unique(array_merge(array_keys($defaultTranslations), array_keys($currentTranslations)));
-        sort($allKeys);
-
-        $translationRows = [];
-        foreach ($allKeys as $key) {
-            $translationRows[] = [
-                'key'     => $key,
-                'default' => $defaultTranslations[$key] ?? '',
-                'value'   => $currentTranslations[$key] ?? '',
+        $rows = [];
+        $untranslatedTotal = 0;
+        foreach ($keys as $key) {
+            $value = $effective[$key] ?? '';
+            $source = $refLines[$key] ?? '';
+            $untranslated = !isset($effective[$key])
+                || ($code !== $ref && isset($refLines[$key]) && $value === $source && preg_match('/\p{L}{3}/u', $value) === 1);
+            $untranslatedTotal += $untranslated ? 1 : 0;
+            $custom = array_key_exists($key, $overrides);
+            $isAdmin = str_starts_with($key, 'admin.');
+            if (($filter === 'untranslated' && !$untranslated) || ($filter === 'custom' && !$custom)
+                || ($filter === 'admin' && !$isAdmin) || ($filter === 'front' && $isAdmin)) {
+                continue;
+            }
+            if ($q !== '' && mb_stripos($key, $q) === false && mb_stripos($value, $q) === false && mb_stripos($source, $q) === false) {
+                continue;
+            }
+            $rows[] = [
+                'key' => $key, 'source' => $source, 'value' => $value, 'default' => $defaults[$key] ?? '',
+                'custom' => $custom, 'untranslated' => $untranslated,
             ];
         }
+        $total = count($rows);
+        $pages = max(1, (int) ceil($total / $per));
+        $page = min($page, $pages);
 
         return $this->view('languages/edit', [
-            'pageTitle'        => lang('admin.languages.edit_translations') . ' — ' . ($language->native_name ?? $code),
-            'language'         => $language,
-            'translationRows'  => $translationRows,
+            'pageTitle'         => lang('admin.languages.edit_translations') . ' — ' . ($language->native_name ?? $code),
+            'language'          => $language,
+            'translationRows'   => array_slice($rows, ($page - 1) * $per, $per),
+            'refCode'           => $ref,
+            'q'                 => $q,
+            'filter'            => $filter,
+            'page'              => $page,
+            'pages'             => $pages,
+            'total'             => $total,
+            'allCount'          => count($keys),
+            'customCount'       => count($overrides),
+            'untranslatedCount' => $untranslatedTotal,
         ]);
     }
 
-    /** Çevirileri kaydet */
+    /**
+     * Çevirileri kaydet. Yalnızca DB override yazılır; değer dosya varsayılanına eşitse (veya boşsa) override silinir
+     * ("varsayılana dön"). Böylece sürümle gelen çeviri düzeltmeleri özelleştirilmemiş metinlere ulaşmaya devam eder.
+     */
     public function update(string $code): string
     {
-        if (!core_csrf_valid('csrf', $_POST['_token'] ?? '')) {
-            return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
-        }
-
-        $language = null;
-        try {
-            $language = Language::where('code', $code)->first();
-        } catch (\Throwable $e) {
-        }
-
-        $translations = $_POST['translations'] ?? [];
-        if (!is_array($translations)) {
-            $translations = [];
-        }
-
         $adminPath = env('ADMIN_PATH', 'admin');
-        $redirectUrl = core_url($adminPath . '/languages/edit/' . $code);
+        if (!core_csrf_valid('csrf', $_POST['_token'] ?? '')) {
+            return $this->redirect(core_url($adminPath . '/languages'));
+        }
+        $t = $this->app->translator();
         $flashBag = \Forecor\Core\SessionManager::get()->getFlashBag();
-
-        // Dil DB'de yoksa (sadece dosya varsa) sadece dosyaya yaz
-        if (!$language) {
-            $filePath = $this->app->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $code . '.php';
-            if (!is_file($filePath)) {
-                $flashBag->set('error', lang('admin.languages.no_language_for_code', ['code' => $code]));
-                return $this->redirect(core_url($adminPath . '/languages'));
-            }
-            try {
-                $this->saveTranslationsToFile($code, $translations);
-                $flashBag->set('success', lang('admin.languages.saved'));
-            } catch (\Throwable $e) {
-                $flashBag->set('error', lang('admin.common.error'));
-            }
-            return $this->redirect($redirectUrl);
+        if (!$t->isSupported($code)) {
+            $flashBag->set('error', lang('admin.languages.no_language_for_code', ['code' => $code]));
+            return $this->redirect(core_url($adminPath . '/languages'));
         }
 
-        try {
-            DB::beginTransaction();
-
-            foreach ($translations as $fullKey => $value) {
-                $value = (string) $value;
-                $parts = explode('.', $fullKey, 2);
-                $group = $parts[0] ?? 'general';
-                $lineKey = $parts[1] ?? $fullKey;
-
-                LanguageLine::updateOrCreate(
-                    ['locale' => $code, 'group' => $group, 'key' => $lineKey],
-                    ['value' => $value]
-                );
+        $translations = is_array($_POST['translations'] ?? null) ? $_POST['translations'] : [];
+        $ret = [];
+        foreach (['q', 'filter', 'page'] as $p) {
+            if (isset($_POST['ret_' . $p]) && $_POST['ret_' . $p] !== '') {
+                $ret[$p] = (string) $_POST['ret_' . $p];
             }
+        }
+        $redirectUrl = core_url($adminPath . '/languages/edit/' . $code) . ($ret ? '?' . http_build_query($ret) : '');
 
-            DB::commit();
-
-            // Dil dosyasını da güncelle
-            $this->exportToFile($code);
-
+        try {
+            $this->saveOverrides($code, $translations);
             $flashBag->set('success', lang('admin.languages.saved'));
         } catch (\Throwable $e) {
-            DB::rollBack();
             $flashBag->set('error', lang('admin.common.error'));
         }
-
         return $this->redirect($redirectUrl);
     }
 
+    /** @param array<string, mixed> $translations anahtar => değer; varsayılana eşit/boş = override sil */
+    protected function saveOverrides(string $code, array $translations): void
+    {
+        $defaults = $this->app->translator()->defaults($code);
+        DB::beginTransaction();
+        try {
+            foreach ($translations as $fullKey => $value) {
+                $fullKey = (string) $fullKey;
+                if (!preg_match('/^[A-Za-z0-9_.\-]{1,190}$/', $fullKey) || !is_string($value)) {
+                    continue;
+                }
+                $parts = explode('.', $fullKey, 2);
+                if (count($parts) < 2) {
+                    continue;
+                }
+                $where = ['locale' => $code, 'group' => $parts[0], 'key' => $parts[1]];
+                if ($value === '' || $value === ($defaults[$fullKey] ?? null)) {
+                    LanguageLine::where($where)->delete();
+                } else {
+                    LanguageLine::updateOrCreate($where, ['value' => $value]);
+                }
+            }
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
     /** Dil sil */
     public function destroy(string $code): string
     {
@@ -367,8 +355,7 @@ class AdminLanguageController extends AdminController
             return $this->redirect($redirectUrl);
         }
 
-        $langFile = $this->app->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $code . '.php';
-        if (!is_file($langFile)) {
+        if (!$this->app->translator()->isSupported($code)) {
             $flashBag->set('error', lang('admin.languages.no_language_for_code', ['code' => $code]));
             return $this->redirect($redirectUrl);
         }
@@ -426,7 +413,7 @@ class AdminLanguageController extends AdminController
         }
 
         $targetCode = trim($_POST['target_locale'] ?? '');
-        if ($targetCode === '') {
+        if (!$this->app->translator()->isSupported($targetCode)) {
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('error', lang('admin.common.error'));
             return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
         }
@@ -454,72 +441,12 @@ class AdminLanguageController extends AdminController
         }
 
         try {
-            DB::beginTransaction();
-
-            foreach ($lines as $fullKey => $value) {
-                $parts = explode('.', (string) $fullKey, 2);
-                $group = $parts[0] ?? 'general';
-                $lineKey = $parts[1] ?? (string) $fullKey;
-
-                LanguageLine::updateOrCreate(
-                    ['locale' => $targetCode, 'group' => $group, 'key' => $lineKey],
-                    ['value' => (string) $value]
-                );
-            }
-
-            DB::commit();
-
-            $this->exportToFile($targetCode);
-
+            $this->saveOverrides($targetCode, array_map(fn ($v) => (string) $v, $lines));
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('success', lang('admin.languages.imported'));
         } catch (\Throwable $e) {
-            DB::rollBack();
             \Forecor\Core\SessionManager::get()->getFlashBag()->set('error', lang('admin.common.error'));
         }
 
         return $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/languages'));
-    }
-
-    /** DB çevirilerini lang/{code}.php dosyasına yaz */
-    protected function exportToFile(string $code): void
-    {
-        try {
-            $dbLines = LanguageLine::where('locale', $code)
-                ->get(['group', 'key', 'value'])
-                ->mapWithKeys(function ($line) {
-                    return [$line->group . '.' . $line->key => $line->value];
-                })
-                ->toArray();
-
-            if (empty($dbLines)) {
-                return;
-            }
-
-            $this->saveTranslationsToFile($code, $dbLines);
-        } catch (\Throwable $e) {
-            // Dosya yazılamadıysa sessizce devam
-        }
-    }
-
-    /**
-     * Verilen çevirileri mevcut lang dosyasıyla birleştirip dosyaya yazar.
-     * &amp; gibi HTML entity'leri tek karaktere çevirir (dosyada & saklanır).
-     */
-    protected function saveTranslationsToFile(string $code, array $translations): void
-    {
-        $filePath = $this->app->getBasePath() . DIRECTORY_SEPARATOR . 'Inc' . DIRECTORY_SEPARATOR . 'Lang' . DIRECTORY_SEPARATOR . $code . '.php';
-        $existing = is_file($filePath) ? (array) require $filePath : [];
-        $merged = array_merge($existing, $translations);
-        ksort($merged);
-
-        $content = "<?php\n\nreturn [\n";
-        foreach ($merged as $key => $value) {
-            $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $escapedValue = str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
-            $content .= "    '{$key}' => '{$escapedValue}',\n";
-        }
-        $content .= "];\n";
-
-        file_put_contents($filePath, $content);
     }
 }

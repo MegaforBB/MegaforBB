@@ -1,0 +1,14 @@
+{% extends 'moderation/base.html.twig' %}
+{% block mod_title %}{{ core__('contrib.queue') }}{% endblock %}
+{% block mod_content %}
+{% include '@Contrib/_css.html.twig' %}
+<div class="cb" style="margin:0;max-width:none;padding:0">
+  <p>{% for st in ['pending','accepted','rejected'] %}<a class="cb-btn {{ st == status ? '' : 'alt' }}" href="{{ core_url('moderation/suggestions?status=' ~ st) }}">{{ core__('contrib.st_' ~ st) }}</a> {% endfor %}</p>
+  <div class="cb-card" style="margin-top:0">
+  {% if items is empty %}<p class="muted">{{ core__('contrib.none') }}</p>{% else %}
+  <table><thead><tr><th>{{ core__('contrib.f_title') }}</th><th>{{ core__('contrib.type') }}</th><th>{{ core__('contrib.author') }}</th><th></th></tr></thead><tbody>
+  {% for s in items %}<tr><td><a href="{{ core_url('moderation/suggestions/' ~ s.id) }}">{{ s.title }}</a></td><td>{{ core__('contrib.t_' ~ s.target_type) }}</td><td>{{ s.author.username ?? '—' }}</td><td class="muted">{{ s.created_at|date('Y-m-d H:i') }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  </div>
+</div>
+{% endblock %}

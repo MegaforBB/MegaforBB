@@ -2,9 +2,19 @@
 
 {% block body_class %}mfbb-portal-body mfbb-layout-portal{% endblock %}
 
+  {% block portal_css %}
+  <link rel="stylesheet" href="{{ theme_asset_url('css/portal.css') }}?v={{ theme_asset_ver('css/portal.css') }}">
+  <link rel="stylesheet" href="{{ theme_asset_url('css/portal-showcase.css') }}?v={{ theme_asset_ver('css/portal-showcase.css') }}">
+  <link rel="stylesheet" href="{{ theme_asset_url('css/portal-cards.css') }}?v={{ theme_asset_ver('css/portal-cards.css') }}">
+  {% endblock %}
+
 {% block content %}
 {% set portalCards = portalCards ?? [] %}
 {% set p = portalPage ?? {} %}
+{% set safeRe = '~^(https?://|/|#|mailto:)~i' %}
+{% set btn1 = (p.btn_primary_url|default('')) matches safeRe ? p.btn_primary_url : core_url('register') %}
+{% set btn2 = (p.btn_secondary_url|default('')) matches safeRe ? p.btn_secondary_url : core_url('forum') %}
+{% set btnCta = (p.cta_btn_url|default('')) matches safeRe ? p.cta_btn_url : core_url('forum') %}
 
 <div class="mfbb-portal-page">
   {# ----- HERO (vitrin – ay ışığı, yıldız efektleri) ----- #}
@@ -23,10 +33,10 @@
       <h1 class="mfbb-portal-hero__title">{{ core_e(p.title|default(core__('portal.default_hero_title'))) }}</h1>
       <p class="mfbb-portal-hero__desc">{{ core_e(p.description|default(core__('portal.default_hero_desc'))) }}</p>
       <div class="mfbb-portal-hero__actions">
-        <a href="{{ p.btn_primary_url|default(core_url('register')) }}" class="mfbb-portal-hero__btn mfbb-portal-hero__btn--primary">
+        <a href="{{ btn1 }}" class="mfbb-portal-hero__btn mfbb-portal-hero__btn--primary">
           {{ core_e(p.btn_primary_label|default(core__('portal.btn_join'))) }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </a>
-        <a href="{{ p.btn_secondary_url|default(core_url('forum')) }}" class="mfbb-portal-hero__btn mfbb-portal-hero__btn--secondary">
+        <a href="{{ btn2 }}" class="mfbb-portal-hero__btn mfbb-portal-hero__btn--secondary">
           {{ core_e(p.btn_secondary_label|default(core__('portal.btn_explore'))) }}
         </a>
       </div>
@@ -101,7 +111,7 @@
     <div class="mfbb-portal-cta__inner">
       <h2 class="mfbb-portal-cta__title">{{ core_e(p.cta_title|default(core__('portal.cta_title'))) }}</h2>
       <p class="mfbb-portal-cta__text">{{ core_e(p.cta_text|default(core__('portal.cta_text'))) }}</p>
-      <a href="{{ p.cta_btn_url|default(core_url('forum')) }}" class="mfbb-portal-cta__btn">
+      <a href="{{ btnCta }}" class="mfbb-portal-cta__btn">
         {{ core_e(p.cta_btn_label|default(core__('portal.cta_btn'))) }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </a>
     </div>

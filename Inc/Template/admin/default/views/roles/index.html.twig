@@ -24,12 +24,12 @@
                 <table class="table table-vcenter card-table table-striped">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>{{ core_e(admin__('groups.name')) }}</th>
-                            <th>{{ core_e(admin__('groups.color')) }}</th>
-                            <th>{{ core_e(admin__('groups.sort_order')) }}</th>
-                            <th>{{ core_e(admin__('groups.is_staff')) }}</th>
-                            <th class="w-1">{{ core_e(admin__('common.actions')) }}</th>
+                            <th scope="col">ID</th>
+                            <th scope="col">{{ core_e(admin__('groups.name')) }}</th>
+                            <th scope="col">{{ core_e(admin__('groups.color')) }}</th>
+                            <th scope="col">{{ core_e(admin__('groups.sort_order')) }}</th>
+                            <th scope="col">{{ core_e(admin__('groups.is_staff')) }}</th>
+                            <th scope="col" class="w-1">{{ core_e(admin__('common.actions')) }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -52,7 +52,7 @@
                                 <div class="btn-list flex-nowrap">
                                     <a href="{{ core_url(adminPath ~ '/roles/edit/' ~ r.id) }}" class="btn btn-sm btn-white">{{ core_e(admin__('common.edit')) }}</a>
                                     {% if r.id not in [1, 2] %}
-                                    <form action="{{ core_url(adminPath ~ '/roles/delete/' ~ r.id) }}" method="post" onsubmit="return confirm('{{ core_e(admin__('common.are_you_sure')) }}');" style="display:inline;">
+                                    <form action="{{ core_url(adminPath ~ '/roles/delete/' ~ r.id) }}" method="post" data-confirm="{{ admin__('common.are_you_sure')|e('html_attr') }}" data-confirm-type="danger" style="display:inline;">
                                         {{ core_csrf_field()|raw }}
                                         <button type="submit" class="btn btn-sm btn-danger">{{ core_e(admin__('common.delete')) }}</button>
                                     </form>

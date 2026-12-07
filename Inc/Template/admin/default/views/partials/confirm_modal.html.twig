@@ -1,0 +1,29 @@
+{# Ortak onay modalı: data-confirm / data-confirm-type=warning|danger|typed / window.admConfirm. Erişilebilir: role=dialog, aria-modal, odak tuzağı, Esc, odak geri dönüşü (public/js/admin-131.js). #}
+<div class="adm-modal" id="adm-confirm" hidden
+     data-title-warning="{{ lang('admin.confirm.title_warning')|e('html_attr') }}"
+     data-title-danger="{{ lang('admin.confirm.title_danger')|e('html_attr') }}"
+     data-title-typed="{{ lang('admin.confirm.title_typed')|e('html_attr') }}"
+     data-btn-confirm="{{ lang('admin.confirm.btn_confirm')|e('html_attr') }}"
+     data-btn-delete="{{ lang('admin.confirm.btn_delete')|e('html_attr') }}"
+     data-word-delete="{{ lang('admin.confirm.word_delete')|e('html_attr') }}"
+     data-word-reset="{{ lang('admin.confirm.word_reset')|e('html_attr') }}">
+    <div class="adm-modal-backdrop" data-adm-close></div>
+    <div class="adm-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="adm-confirm-title" aria-describedby="adm-confirm-msg" tabindex="-1">
+        <div class="adm-modal-head">
+            <span class="adm-modal-icon" aria-hidden="true"><i id="adm-confirm-icon" class="ti ti-alert-triangle"></i></span>
+            <h2 class="adm-modal-title" id="adm-confirm-title"></h2>
+        </div>
+        <p class="adm-modal-msg" id="adm-confirm-msg"></p>
+        <p class="adm-modal-detail" id="adm-confirm-detail" hidden></p>
+        <div class="adm-modal-typed" id="adm-confirm-typed" hidden>
+            <label for="adm-confirm-input" id="adm-confirm-prompt"></label>
+            <input type="text" id="adm-confirm-input" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   data-prompt="{{ lang('admin.confirm.type_prompt')|e('html_attr') }}">
+            <span id="adm-confirm-word" class="visually-hidden"></span>
+        </div>
+        <div class="adm-modal-foot">
+            <button type="button" class="btn btn-secondary" id="adm-confirm-cancel" data-adm-close>{{ lang('admin.confirm.btn_cancel') }}</button>
+            <button type="button" class="btn btn-danger" id="adm-confirm-ok">{{ lang('admin.confirm.btn_delete') }}</button>
+        </div>
+    </div>
+</div>

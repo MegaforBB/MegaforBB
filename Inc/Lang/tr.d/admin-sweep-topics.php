@@ -1,0 +1,31 @@
+<?php
+
+/** Yönetim süpürmesi: topics (i18n). */
+return [
+    'admin.topics.sort_id_desc' => 'ID (yeni)',
+    'admin.topics.sort_id_asc' => 'ID (eski)',
+    'admin.topics.sort_title_asc' => 'Başlık A–Z',
+    'admin.topics.sort_title_desc' => 'Başlık Z–A',
+    'admin.topics.sort_created_desc' => 'Oluşturma (yeni)',
+    'admin.topics.sort_created_asc' => 'Oluşturma (eski)',
+    'admin.topics.sort_last_post' => 'Son mesaj',
+    'admin.topics.select_forum' => 'Forum seçin',
+    'admin.topics.prefix_option' => '— Ön ek —',
+    'admin.topics.prefix_none' => '— Ön ek yok —',
+    'admin.topics.prefix' => 'Ön ek',
+    'admin.topics.select_all' => 'Tümünü seç',
+    'admin.topics.slug' => 'Slug',
+    'admin.topics.slug_hint' => 'Başlık kaydedilince otomatik güncellenir.',
+    'admin.topics.scheduled_at' => 'Planlanmış yayın tarihi',
+    'admin.topics.body_hint' => 'Mesaj içeriği (zengin metin editörü).',
+    'admin.topics.options' => 'Seçenekler',
+    'admin.topics.opt_sticky' => 'Sabit (öne sabitle)',
+    'admin.topics.opt_locked' => 'Kilitli',
+    'admin.topics.opt_private' => 'Gizli konu',
+    'admin.topics.opt_solved' => 'Çözüldü (soru-cevap)',
+    'admin.topics.accepted_post_id' => 'Kabul edilen yanıt (post ID)',
+    'admin.topics.optional_ph' => 'Boş bırakılabilir',
+    'admin.topics.tags_multi_hint' => 'Ctrl/Cmd ile çoklu seçim. En fazla 5 etiket önerilir.',
+    'admin.topics.new_tags_hint' => 'Virgül veya noktalı virgülle ayırarak birden fazla yeni etiket ekleyebilirsiniz. Kaydet\'e basınca oluşturulur.',
+    'admin.topics.editor_placeholder' => 'Mesaj içeriğini yazın...',
+];

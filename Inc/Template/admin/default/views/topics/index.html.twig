@@ -74,14 +74,14 @@
                     </div>
                     <div class="col-auto">
                         <select name="sort" class="form-select form-select-sm" style="min-width:140px">
-                            <option value="id_desc" {{ (filters.sort|default('id_desc')) == 'id_desc' ? 'selected' : '' }}>ID (yeni)</option>
-                            <option value="id_asc" {{ (filters.sort|default('')) == 'id_asc' ? 'selected' : '' }}>ID (eski)</option>
-                            <option value="title_asc" {{ (filters.sort|default('')) == 'title_asc' ? 'selected' : '' }}>Başlık A–Z</option>
-                            <option value="title_desc" {{ (filters.sort|default('')) == 'title_desc' ? 'selected' : '' }}>Başlık Z–A</option>
-                            <option value="created_desc" {{ (filters.sort|default('')) == 'created_desc' ? 'selected' : '' }}>Oluşturma (yeni)</option>
-                            <option value="created_asc" {{ (filters.sort|default('')) == 'created_asc' ? 'selected' : '' }}>Oluşturma (eski)</option>
-                            <option value="last_post_desc" {{ (filters.sort|default('')) == 'last_post_desc' ? 'selected' : '' }}>Son mesaj</option>
-                            <option value="views_desc" {{ (filters.sort|default('')) == 'views_desc' ? 'selected' : '' }}>Görüntülenme</option>
+                            <option value="id_desc" {{ (filters.sort|default('id_desc')) == 'id_desc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_id_desc')|e }}</option>
+                            <option value="id_asc" {{ (filters.sort|default('')) == 'id_asc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_id_asc')|e }}</option>
+                            <option value="title_asc" {{ (filters.sort|default('')) == 'title_asc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_title_asc')|e }}</option>
+                            <option value="title_desc" {{ (filters.sort|default('')) == 'title_desc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_title_desc')|e }}</option>
+                            <option value="created_desc" {{ (filters.sort|default('')) == 'created_desc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_created_desc')|e }}</option>
+                            <option value="created_asc" {{ (filters.sort|default('')) == 'created_asc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_created_asc')|e }}</option>
+                            <option value="last_post_desc" {{ (filters.sort|default('')) == 'last_post_desc' ? 'selected' : '' }}>{{ lang('admin.topics.sort_last_post')|e }}</option>
+                            <option value="views_desc" {{ (filters.sort|default('')) == 'views_desc' ? 'selected' : '' }}>{{ lang('admin.topic_settings.col_views')|e }}</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -93,14 +93,14 @@
                         </select>
                     </div>
                     <div class="col-auto">
-                        <button type="submit" class="btn btn-primary btn-sm">{{ lang('admin.common.filter')|default('Filtrele') }}</button>
+                        <button type="submit" class="btn btn-primary btn-sm">{{ lang('admin.common.filter')|e }}</button>
                     </div>
                 </form>
             </div>
         </div>
 
         {# Toplu işlem formu #}
-        <form method="post" action="{{ core_url(adminPath ~ '/topic-settings/bulk') }}" id="bulk-form">
+        <form method="post" action="{{ core_url(adminPath ~ '/topic-settings/bulk') }}" id="bulk-form" data-confirm="{{ lang('admin.confirm.bulk_topics_delete')|e('html_attr') }}" data-confirm-type="danger" data-confirm-field="bulk_action" data-confirm-values="delete" data-confirm-count="input[name='topic_ids[]']:checked">
             {{ core_csrf_field('admin_topic_settings_bulk')|raw }}
             <input type="hidden" name="return_search" value="{{ filters.search|default('') }}">
             <input type="hidden" name="return_forum_id" value="{{ filters.forum_id|default('') }}">
@@ -129,10 +129,10 @@
                         <option value="set_public">{{ lang('admin.topic_settings.bulk_set_public') }}</option>
                     </select>
                     <span id="bulk-extra" class="d-none">
-                        <select name="bulk_forum_id" class="form-select form-select-sm d-none" style="width:180px"><option value="">Forum seçin</option>{% for f in forums %}<option value="{{ f.id }}">{{ core_e(f.name) }}</option>{% endfor %}</select>
-                        <select name="bulk_prefix_id" class="form-select form-select-sm d-none" style="width:140px"><option value="">— Ön ek —</option>{% for p in prefixes %}<option value="{{ p.id }}">{{ core_e(p.name) }}</option>{% endfor %}</select>
-                        <select name="bulk_type" class="form-select form-select-sm d-none" style="width:120px"><option value="topic">Konu</option><option value="article">Makale</option><option value="question">Soru</option><option value="poll">Anket</option></select>
-                        <select name="bulk_status" class="form-select form-select-sm d-none" style="width:120px"><option value="published">Yayında</option><option value="scheduled">Planlanmış</option><option value="cancelled">İptal</option></select>
+                        <select name="bulk_forum_id" class="form-select form-select-sm d-none" style="width:180px"><option value="">{{ lang('admin.topics.select_forum')|e }}</option>{% for f in forums %}<option value="{{ f.id }}">{{ core_e(f.name) }}</option>{% endfor %}</select>
+                        <select name="bulk_prefix_id" class="form-select form-select-sm d-none" style="width:140px"><option value="">{{ lang('admin.topics.prefix_option')|e }}</option>{% for p in prefixes %}<option value="{{ p.id }}">{{ core_e(p.name) }}</option>{% endfor %}</select>
+                        <select name="bulk_type" class="form-select form-select-sm d-none" style="width:120px"><option value="topic">{{ lang('admin.topic_settings.type_topic')|e }}</option><option value="article">{{ lang('admin.topic_settings.type_article')|e }}</option><option value="question">{{ lang('admin.topic_settings.type_question')|e }}</option><option value="poll">{{ lang('admin.topic_settings.type_poll')|e }}</option></select>
+                        <select name="bulk_status" class="form-select form-select-sm d-none" style="width:120px"><option value="published">{{ lang('admin.topic_settings.status_published')|e }}</option><option value="scheduled">{{ lang('admin.topic_settings.status_scheduled')|e }}</option><option value="cancelled">{{ lang('admin.topic_settings.status_cancelled')|e }}</option></select>
                     </span>
                     <button type="submit" class="btn btn-sm btn-primary" id="bulk-submit" disabled>{{ lang('admin.topic_settings.bulk_apply') }}</button>
                 </div>
@@ -140,17 +140,17 @@
                     <table class="table table-vcenter card-table table-hover">
                         <thead>
                             <tr>
-                                <th class="w-1"><input type="checkbox" id="select-all" title="Tümünü seç"></th>
-                                <th class="w-1">{{ lang('admin.topic_settings.col_id') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_title') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_forum') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_author') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_type') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_replies') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_views') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_created') }}</th>
-                                <th>{{ lang('admin.topic_settings.col_status') }}</th>
-                                <th class="w-1"></th>
+                                <th scope="col" class="w-1"><input type="checkbox" id="select-all" title="{{ lang('admin.topics.select_all')|e('html_attr') }}"></th>
+                                <th scope="col" class="w-1">{{ lang('admin.topic_settings.col_id') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_title') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_forum') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_author') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_type') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_replies') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_views') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_created') }}</th>
+                                <th scope="col">{{ lang('admin.topic_settings.col_status') }}</th>
+                                <th scope="col" class="w-1"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -190,7 +190,7 @@
                 </div>
                 {% if paginator and pageLinks|default([])|length > 0 %}
                 <div class="card-footer d-flex align-items-center">
-                    <p class="m-0 text-muted small">{{ lang('admin.common.showing')|default('Gösterilen') }} {{ paginator.firstItem ?? 0 }}–{{ paginator.lastItem ?? 0 }} / {{ paginator.total }}</p>
+                    <p class="m-0 text-muted small">{{ lang('admin.common.showing')|e }} {{ paginator.firstItem ?? 0 }}–{{ paginator.lastItem ?? 0 }} / {{ paginator.total }}</p>
                     <ul class="pagination m-0 ms-auto">
                         {% for link in pageLinks %}
                         <li class="page-item {{ link.active ? 'active' : '' }}"><a class="page-link" href="{{ link.url }}">{{ link.label }}</a></li>

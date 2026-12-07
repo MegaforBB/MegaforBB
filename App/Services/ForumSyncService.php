@@ -19,7 +19,7 @@ class ForumSyncService
      */
     public function syncTopic(int $topicId): void
     {
-        $posts = Post::where('topic_id', $topicId)
+        $posts = Post::where('topic_id', $topicId)->where('is_approved', 1)
             ->orderBy('created_at', 'asc')
             ->orderBy('id', 'asc')
             ->get(['id', 'user_id', 'created_at']);
@@ -59,17 +59,17 @@ class ForumSyncService
         // Genelde moved_to olanlar sayılmaz. Private olanlar sayılabilir ama son mesajda gizlenmeli.
         // Basitlik için hepsini sayıyoruz (yetki kontrolü view katmanında).
 
-        $topicCount = Topic::published()->where('forum_id', $forumId)
+        $topicCount = Topic::published()->where('is_approved', 1)->where('forum_id', $forumId)
             ->whereNull('moved_to_topic_id') // Taşınanları sayma
             ->count();
 
         // Post sayısı: Bu forumdaki konuların reply_count + 1 (ilk mesaj) toplamı
-        $postCount = Topic::published()->where('forum_id', $forumId)
+        $postCount = Topic::published()->where('is_approved', 1)->where('forum_id', $forumId)
             ->whereNull('moved_to_topic_id')
             ->sum(DB::raw('reply_count + 1'));
 
         // 2. Son mesajı bul
-        $lastTopic = Topic::published()->where('forum_id', $forumId)
+        $lastTopic = Topic::published()->where('is_approved', 1)->where('forum_id', $forumId)
             ->whereNull('moved_to_topic_id')
             ->where('is_private', 0) // Özel konuların son mesajı genelde gizlenir
             ->orderBy('last_post_at', 'desc')

@@ -20,6 +20,16 @@ if (!defined('MEGAFORBB_BASE_PATH')) {
 require $basePath . DIRECTORY_SEPARATOR . 'Forecor' . DIRECTORY_SEPARATOR . 'Core' . DIRECTORY_SEPARATOR . 'env.php';
 
 require $basePath . DIRECTORY_SEPARATOR . 'Library' . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+// Çekirdek modüller (Inc/Module): composer autoload dosyaları güncellenmemiş olsa bile yüklenebilsin (kendi kendine yeterli).
+spl_autoload_register(static function (string $c) use ($basePath): void {
+    if (strncmp($c, 'Modules\\', 8) === 0) {
+        $f = $basePath . '/Inc/Module/' . str_replace('\\', '/', substr($c, 8)) . '.php';
+        if (is_file($f)) {
+            require $f;
+        }
+    }
+});
+
 
 /** Symfony: .env yükleme ($_ENV doldurulur) */
 $forecorSymmod = $basePath . DIRECTORY_SEPARATOR . 'Forecor' . DIRECTORY_SEPARATOR . 'symmod' . DIRECTORY_SEPARATOR . 'symfony.php';
@@ -35,7 +45,7 @@ if (is_file($forecorLaramod)) {
 
 date_default_timezone_set('UTC');
 
-$isDebug = (bool) env('APP_DEBUG', true);
+$isDebug = (bool) env('APP_DEBUG', false);
 if (class_exists(\App\Models\Setting::class)) {
     try {
         $dbDebug = \App\Models\Setting::getValue('app_debug', null);
@@ -137,79 +147,22 @@ $whoops->pushHandler(new \Whoops\Handler\CallbackHandler(function ($exception, $
 
 $whoops->register();
 
-// ── Botble Lisans Kontrolü ──────────────────────────────────────────────────
-// Enforce sadece LM_ENFORCE=true iken aktif olur; geliştirme ortamında kapalı tutun.
-(function () use ($basePath): void {
-    $licenseFile = $basePath . DIRECTORY_SEPARATOR . 'App' . DIRECTORY_SEPARATOR . 'Services' . DIRECTORY_SEPARATOR . 'LicenseService.php';
-    if (! is_file($licenseFile)) {
-        return;
-    }
-    require_once $licenseFile;
-
-    $enforce = filter_var(env('LM_ENFORCE', 'false'), FILTER_VALIDATE_BOOLEAN);
-    if (! $enforce) {
-        // Enforce kapalıysa: arka planda doğrula, durumu DB'ye yaz; forum kapanmaz.
-        try {
-            \App\Services\LicenseService::bootCheck();
-        } catch (\Throwable $ignored) {
-        }
-        return;
-    }
-
-    // Enforce açık: lisans geçersizse sadece admin lisans yönetim sayfasına izin ver.
-    try {
-        $valid = \App\Services\LicenseService::bootCheck();
-    } catch (\Throwable) {
-        $valid = false;
-    }
-
-    if ($valid) {
-        return;
-    }
-
-    $adminPath = env('ADMIN_PATH', 'admin');
-    $uri       = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '/';
-    $uri       = '/' . ltrim($uri, '/');
-
-    // Lisans yönetim sayfasına her zaman geçiş serbest
-    if (str_starts_with($uri, '/' . $adminPath . '/license')) {
-        return;
-    }
-
-    http_response_code(503);
-    header('Content-Type: text/html; charset=utf-8');
-    echo '<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Lisans Geçersiz — MegaforBB</title>
-    <style>
-        body{font-family:system-ui,sans-serif;background:#0f172a;color:#f1f5f9;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
-        .box{background:#1e293b;padding:40px 48px;border-radius:16px;text-align:center;max-width:440px;border-top:4px solid #f59e0b}
-        h1{font-size:22px;margin:0 0 12px;color:#f59e0b}
-        p{color:#94a3b8;line-height:1.7;margin:0 0 24px}
-        a{display:inline-block;padding:10px 22px;background:#f59e0b;color:#0f172a;border-radius:8px;text-decoration:none;font-weight:700}
-    </style>
-</head>
-<body>
-<div class="box">
-    <h1>⚠ Lisans Doğrulanamadı</h1>
-    <p>Bu kurulum için geçerli bir Botble lisansı bulunamadı.<br>Lütfen yönetici panelinden lisansı aktifleştirin.</p>
-    <a href="/' . htmlspecialchars($adminPath) . '/license">Lisansı Aktifleştir</a>
-</div>
-</body>
-</html>';
-    exit;
-})();
-// ───────────────────────────────────────────────────────────────────────────
-
 $app = new \Forecor\Core\Application($basePath);
 if (function_exists('app')) {
     app($app);
 }
 
 date_default_timezone_set(core_config('app.timezone', 'UTC'));
+
+// ── Uzaktan güncelleme: bakım kapısı ────────────────────────────────────────
+// Güncelleme sürerken siteyi 503 ile kilitler; süreç ölmüşse yarım kalan güncellemeyi kendiliğinden geri alır.
+\App\Services\Update\UpdateService::gate(
+    (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH),
+    static function () use ($app): bool {
+        $u = $app->auth()->user();
+        return (bool) ($u && $u->role && $u->role->is_staff);
+    }
+);
 
 if (class_exists(\App\Services\RtbhIpListService::class)) {
     try {
@@ -228,6 +181,7 @@ if (!$router->loadFromCompiledFile($routesCacheFile)) {
         $routeDir . DIRECTORY_SEPARATOR . 'web.php',
         $routeDir . DIRECTORY_SEPARATOR . 'admin.php',
         $routeDir . DIRECTORY_SEPARATOR . 'api.php',
+        $routeDir . DIRECTORY_SEPARATOR . 'moderation.php',
     ];
     foreach ($routeFiles as $rf) {
         if (is_file($rf)) {
@@ -238,6 +192,7 @@ if (!$router->loadFromCompiledFile($routesCacheFile)) {
     $router->dumpToCompiledFile($routesCacheFile);
 }
 if (class_exists(\App\Services\PluginLoader::class)) {
+    \App\Services\PluginLoader::loadModuleRoutes($basePath, $router);
     \App\Services\PluginLoader::loadPluginRoutes($basePath, $router);
 }
 $app->useRouter($router);
@@ -293,11 +248,33 @@ register_shutdown_function(function () use ($basePath): void {
                 @mkdir($storageDir, 0755, true);
             }
             @file_put_contents($pingFile, (string) time());
+        } else {
+            // Başarısızsa her istekte 3-5 sn bloklamasın: 1 saat sonra tekrar dene
+            if (!is_dir($storageDir)) {
+                @mkdir($storageDir, 0755, true);
+            }
+            @file_put_contents($pingFile, (string) (time() - 86400 + 3600));
         }
     } catch (\Throwable $e) {
         // Sessizce geç – siteyi asla bozma
     }
 });
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ── Güncelleme kontrolü (yedek yol) ─────────────────────────────────────────
+// Cron çalışmayan kurulumlar için: yönetim paneli isteğinde, günde en fazla bir kez, yanıt gittikten sonra sorar.
+register_shutdown_function(function (): void {
+    try {
+        if (!str_contains((string) ($_SERVER['REQUEST_URI'] ?? ''), '/' . env('ADMIN_PATH', 'admin'))) {
+            return;
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        \App\Services\Update\UpdateService::checkIfDue();
+    } catch (\Throwable $e) {
+        // sessizce geç – siteyi asla bozma
+    }
+});
 
 $app->run();

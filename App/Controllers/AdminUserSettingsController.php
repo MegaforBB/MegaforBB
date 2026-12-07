@@ -27,8 +27,14 @@ class AdminUserSettingsController extends AdminController
     ];
     private const TOP_LAYOUT_BLOCKS = ['profile', 'stats', 'meta'];
 
+    private function resolveTab($raw): string
+    {
+        return $raw === 'postbit' ? 'postbit' : 'registration';
+    }
+
     public function index(): string
     {
+        $tab = $this->resolveTab($_GET['tab'] ?? '');
         $settings = [
             'registration_require_email_verification' => $this->getSetting('registration_require_email_verification', '0') === '1',
             'registration_requires_approval' => $this->getSetting('registration_requires_approval', '0') === '1',
@@ -57,21 +63,21 @@ class AdminUserSettingsController extends AdminController
             ->map(static fn ($r) => ['field_key' => (string) $r->field_key, 'name' => (string) $r->name])
             ->all();
         $topLayoutAvailableItems = [
-            ['key' => 'profile', 'label' => 'Profil (avatar + kullanıcı adı)'],
-            ['key' => 'custom_title', 'label' => 'Özel unvan'],
-            ['key' => 'role_badge', 'label' => 'Rol rozeti'],
-            ['key' => 'post_count', 'label' => 'Mesaj sayısı'],
-            ['key' => 'like_count', 'label' => 'Beğeni sayısı'],
-            ['key' => 'reputation', 'label' => 'İtibar (rep)'],
-            ['key' => 'reward_points', 'label' => 'Ödül puanı'],
-            ['key' => 'warning_points', 'label' => 'Uyarı puanı'],
-            ['key' => 'joined_date', 'label' => 'Katılım tarihi'],
-            ['key' => 'location', 'label' => 'Konum'],
+            ['key' => 'profile', 'label' => lang('admin.user_settings.postbit_item_profile')],
+            ['key' => 'custom_title', 'label' => lang('admin.user_settings.postbit_item_custom_title')],
+            ['key' => 'role_badge', 'label' => lang('admin.user_settings.postbit_item_role_badge')],
+            ['key' => 'post_count', 'label' => lang('admin.user_settings.postbit_item_post_count')],
+            ['key' => 'like_count', 'label' => lang('admin.user_settings.postbit_item_like_count')],
+            ['key' => 'reputation', 'label' => lang('admin.user_settings.postbit_item_reputation')],
+            ['key' => 'reward_points', 'label' => lang('admin.user_settings.postbit_item_reward_points')],
+            ['key' => 'warning_points', 'label' => lang('admin.user_settings.postbit_item_warning_points')],
+            ['key' => 'joined_date', 'label' => lang('admin.user_settings.postbit_item_joined_date')],
+            ['key' => 'location', 'label' => lang('admin.user_settings.postbit_item_location')],
         ];
         foreach ($customFieldDefs as $cf) {
             $topLayoutAvailableItems[] = [
                 'key' => 'custom:' . $cf['field_key'],
-                'label' => 'Özel alan: ' . $cf['name'],
+                'label' => lang('admin.user_settings.postbit_item_custom_field', ['name' => $cf['name']]),
             ];
         }
 
@@ -83,6 +89,7 @@ class AdminUserSettingsController extends AdminController
         return $this->view('user_settings/index', [
             'pageTitle' => lang('admin.user_settings.page_title'),
             'settings' => $settings,
+            'activeTab' => $tab,
             'flashSuccess' => $flashSuccess,
             'flashError' => $flashError,
             'postbitAllowedFields' => self::POSTBIT_ALLOWED_FIELDS,
@@ -93,12 +100,30 @@ class AdminUserSettingsController extends AdminController
 
     public function update(): void
     {
+        // Tek POST: `_tab` hangi sekmenin kaydedileceğini belirtir (yoksa eski istemci → ikisi birden).
+        $postedTab = (string) ($_POST['_tab'] ?? '');
+        $back = core_url(env('ADMIN_PATH', 'admin') . '/user-settings') . ($postedTab === 'postbit' ? '?tab=postbit' : '');
         if (!core_csrf_valid(self::CSRF_TOKEN, (string) ($_POST['_token'] ?? ''))) {
             $this->app->session()->getFlashBag()->add('user_settings_error', lang('admin.performance.csrf_failed'));
-            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/user-settings'));
+            $this->redirect($back);
             return;
         }
+        $saveRegistration = $postedTab !== 'postbit';
+        $savePostbit = $postedTab !== 'registration';
 
+        if ($saveRegistration) {
+            $this->saveRegistration();
+        }
+        if ($savePostbit) {
+            $this->savePostbit();
+        }
+
+        $this->app->session()->getFlashBag()->add('user_settings_success', lang('admin.sys_settings.saved'));
+        $this->redirect($back);
+    }
+
+    private function saveRegistration(): void
+    {
         $this->setSetting('registration_require_email_verification', isset($_POST['registration_require_email_verification']) && $_POST['registration_require_email_verification'] === '1' ? '1' : '0', 'auth');
         $this->setSetting('login_require_email_code', isset($_POST['login_require_email_code']) && $_POST['login_require_email_code'] === '1' ? '1' : '0', 'auth');
         $this->setSetting('registration_requires_approval', isset($_POST['registration_requires_approval']) && $_POST['registration_requires_approval'] === '1' ? '1' : '0', 'auth');
@@ -114,6 +139,10 @@ class AdminUserSettingsController extends AdminController
         }
 
         $this->setSetting('profile_comments_enabled', isset($_POST['profile_comments_enabled']) && $_POST['profile_comments_enabled'] === '1' ? '1' : '0', 'system');
+    }
+
+    private function savePostbit(): void
+    {
         $accentColor = trim((string) ($_POST['postbit_simple_accent_color'] ?? '#1a252f'));
         if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accentColor)) {
             $accentColor = '#1a252f';
@@ -145,9 +174,6 @@ class AdminUserSettingsController extends AdminController
         $this->setSetting('postbit_advanced_enabled', isset($_POST['postbit_advanced_enabled']) && $_POST['postbit_advanced_enabled'] === '1' ? '1' : '0', 'forum');
         $advancedTemplate = trim((string) ($_POST['postbit_advanced_template'] ?? ''));
         $this->setSetting('postbit_advanced_template', $advancedTemplate, 'forum');
-
-        $this->app->session()->getFlashBag()->add('user_settings_success', lang('admin.sys_settings.saved'));
-        $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/user-settings'));
     }
 
     /**

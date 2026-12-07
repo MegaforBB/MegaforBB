@@ -3,7 +3,6 @@
 {% set activityStream = activityStream ?? [] %}
 {% set activityFilter = activityFilter ?? 'all' %}
 {% set activityHasMore = activityHasMore ?? false %}
-{% set idelistEnabled = idelistEnabled ?? (idelist_enabled ?? false) %}
 {% set portalEnabled = portal_enabled ?? false %}
 {% if u %}
 {% set baseUrl = core_url('member/' ~ member_url_path(u)) %}
@@ -21,9 +20,9 @@
       {% if portalEnabled %}
       <button type="button" class="ips-activity-filters__chip{% if activityFilter == 'articles' %} is-active{% endif %}" data-filter="articles">{{ core__('member.filter_articles') }}</button>
       {% endif %}
-      {% if idelistEnabled %}
-      <button type="button" class="ips-activity-filters__chip{% if activityFilter == 'ideas' %} is-active{% endif %}" data-filter="ideas">{{ core__('member.filter_ideas') }}</button>
-      {% endif %}
+      {% for key, ex in profileExtras ?? {} %}
+      <button type="button" class="ips-activity-filters__chip{% if activityFilter == key %} is-active{% endif %}" data-filter="{{ key }}">{{ core_e(ex.label) }}</button>
+      {% endfor %}
     </nav>
   </div>
   <div class="ips-profile-activity-box__scroll" id="profile-activity-scroll">

@@ -13,7 +13,7 @@
 {% set hasFilter = selectedUser != '' or selectedAction != 'all' %}
 {% set actionOptions = timelineActionOptions ?? ['all'] %}
 
-<link rel="stylesheet" href="{{ theme_asset_url('css/timeline.css') }}">
+<link rel="stylesheet" href="{{ theme_asset_url('css/timeline.css') }}?v={{ theme_asset_ver('css/timeline.css') }}">
 
 <div class="mfbb-timeline-page">
   <div class="mfbb-timeline-shell">

@@ -23,13 +23,13 @@
             <div class="ips-form-field"><label for="timezone">{{ core__('profile.timezone') }}</label><input type="text" name="timezone" id="timezone" value="{{ core_e(v.timezone ?? 'Europe/Istanbul') }}"></div>
           </div>
         </div>
-        <div class="ips-form-section"><h2 class="ips-form-section__title">E-posta</h2><div class="ips-prefs-grid">
+        <div class="ips-form-section"><h2 class="ips-form-section__title">{{ lang('auth.email') }}</h2><div class="ips-prefs-grid">
           <div class="ips-pref-row"><span>{{ core__('profile.email_newsletter') }}</span><input type="checkbox" name="email_newsletter" value="1" {{ (v.email_newsletter ?? '1') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.email_activity_summary') }}</span><input type="checkbox" name="email_activity_summary" value="1" {{ (v.email_activity_summary ?? '') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.email_inactive_digest') }}</span><input type="checkbox" name="email_inactive_digest" value="1" {{ (v.email_inactive_digest ?? '') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.email_on_dm') }}</span><input type="checkbox" name="email_on_dm" value="1" {{ (v.email_on_dm ?? '1') == '1' ? 'checked' : '' }}></div>
         </div></div>
-        <div class="ips-form-section"><h2 class="ips-form-section__title">Görünürlük</h2><div class="ips-prefs-grid">
+        <div class="ips-form-section"><h2 class="ips-form-section__title">{{ core__('profile.visibility') }}</h2><div class="ips-prefs-grid">
           <div class="ips-pref-row"><span>{{ core__('profile.follow_created_content') }}</span><input type="checkbox" name="follow_created_content" value="1" {{ (v.follow_created_content ?? '1') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.follow_created_email') }}</span><input type="checkbox" name="follow_created_email" value="1" {{ (v.follow_created_email ?? '1') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.follow_interacted_content') }}</span><input type="checkbox" name="follow_interacted_content" value="1" {{ (v.follow_interacted_content ?? '1') == '1' ? 'checked' : '' }}></div>
@@ -39,7 +39,7 @@
           <div class="ips-pref-row"><span>{{ core__('profile.show_activity') }}</span><input type="checkbox" name="show_activity" value="1" {{ (v.show_activity ?? '') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.allow_profile_comments') }}</span><input type="checkbox" name="allow_profile_comments" value="1" {{ (v.allow_profile_comments ?? '1') == '1' ? 'checked' : '' }}></div>
         </div></div>
-        <div class="ips-form-section"><h2 class="ips-form-section__title">Bildirimler</h2><div class="ips-prefs-grid">
+        <div class="ips-form-section"><h2 class="ips-form-section__title">{{ lang('common.notifications') }}</h2><div class="ips-prefs-grid">
           <div class="ips-pref-row"><span>{{ core__('profile.notif_followed_forum') }}</span><input type="checkbox" name="notif_followed_forum" value="1" {{ (v.notif_followed_forum ?? '1') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.notif_followed_topic_reply') }}</span><input type="checkbox" name="notif_followed_topic_reply" value="1" {{ (v.notif_followed_topic_reply ?? '1') == '1' ? 'checked' : '' }}></div>
           <div class="ips-pref-row"><span>{{ core__('profile.notif_quote') }}</span><input type="checkbox" name="notif_quote" value="1" {{ (v.notif_quote ?? '1') == '1' ? 'checked' : '' }}></div>

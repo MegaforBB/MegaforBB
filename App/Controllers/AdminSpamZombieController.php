@@ -33,6 +33,10 @@ class AdminSpamZombieController extends AdminController
 
     public function save(): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/spam-zombie'));
+            return;
+        }
         $spamEnabled = isset($_POST['spam_control_enabled']) && $_POST['spam_control_enabled'] === '1' ? '1' : '0';
         $spamMinLength = (int) ($_POST['spam_min_post_length'] ?? 15);
         $spamMinLength = max(0, min(500, $spamMinLength));
@@ -51,6 +55,10 @@ class AdminSpamZombieController extends AdminController
 
     public function unsuspend(string $id): void
     {
+        if (!core_csrf_valid('csrf', (string) ($_POST['_token'] ?? ''))) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/spam-zombie'));
+            return;
+        }
         $user = User::find((int) $id);
         if (!$user) {
             $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/spam-zombie'));

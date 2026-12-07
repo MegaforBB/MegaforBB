@@ -26,11 +26,11 @@
                 <table class="table table-vcenter card-table table-striped">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.tags.col_name') }}</th>
-                            <th>{{ lang('admin.tags.col_slug') }}</th>
-                            <th>{{ lang('admin.tags.col_description') }}</th>
-                            <th>{{ lang('admin.tags.col_usage') }}</th>
-                            <th class="w-1">{{ lang('admin.tags.col_actions') }}</th>
+                            <th scope="col">{{ lang('admin.tags.col_name') }}</th>
+                            <th scope="col">{{ lang('admin.tags.col_slug') }}</th>
+                            <th scope="col">{{ lang('admin.tags.col_description') }}</th>
+                            <th scope="col">{{ lang('admin.tags.col_usage') }}</th>
+                            <th scope="col" class="w-1">{{ lang('admin.tags.col_actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -46,7 +46,7 @@
                             <td>
                                 <div class="btn-list flex-nowrap">
                                     <a href="{{ core_url(adminPath ~ '/tags/edit/' ~ t.id) }}" class="btn btn-sm btn-white">{{ lang('admin.tags.btn_edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/tags/delete/' ~ t.id) }}" method="post" onsubmit="return confirm('{{ lang('admin.tags.delete_confirm')|e('html_attr') }}');" style="display:inline;">
+                                    <form action="{{ core_url(adminPath ~ '/tags/delete/' ~ t.id) }}" method="post" data-confirm="{{ lang('admin.tags.delete_confirm')|e('html_attr') }}" data-confirm-type="danger" style="display:inline;">
                                         {{ core_csrf_field()|raw }}
                                         <button type="submit" class="btn btn-sm btn-danger">{{ lang('admin.tags.btn_delete') }}</button>
                                     </form>

@@ -2,7 +2,7 @@
 {% set page = page ?? null %}
 {% set isEdit = page is not null %}
 {% block content %}
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" integrity="sha384-vmPR5F5DxvnVZxuw9+hxaSj8MDX3rP49GZu/JvPS1qYD2xeg+0TGJUJ/H6e/HTkV" crossorigin="anonymous" rel="stylesheet">
 <div class="page-header d-print-none">
     <div class="container-xl">
         <div class="row g-2 align-items-center">
@@ -30,7 +30,7 @@
                     <div class="mb-3">
                         <label class="form-label">{{ lang('admin.pages.slug_label') }}</label>
                         <input type="text" name="slug" class="form-control" value="{{ page ? core_e(page.slug) : '' }}" placeholder="{{ lang('admin.pages.slug_ph') }}">
-                        <small class="form-hint">{{ lang('admin.pages.slug_hint') }} Sayfa adresi: <code>page/<strong>slug</strong></code></small>
+                        <small class="form-hint">{{ lang('admin.pages.slug_hint') }} {{ lang('admin.pages.url_prefix_note')|e }} <code>page/<strong>slug</strong></code></small>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">{{ lang('admin.pages.content') }}</label>
@@ -55,16 +55,19 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js" integrity="sha384-fq3mhgSZ+13XGKx7olcZUFWes9hDmAR3b/WnNLKH6fRFsHonf6CGG+Dj1wypCgLq" crossorigin="anonymous"></script>
+{% set snLang = ((locale|default('tr')|lower) starts with 'tr') ? 'tr-TR' : 'en-US' %}
+{% if snLang == 'tr-TR' %}
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-tr-TR.min.js" integrity="sha384-cTttrayhpPBPl8ZGb0gZhHhTTiOFvVkHXRslylLlekxfHIrCcICwq97E/tILWkkw" crossorigin="anonymous"></script>
+{% endif %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var $ = window.jQuery;
     if (!$ || !$.fn.summernote) return;
     $('#page-body-editor').summernote({
         height: 320,
-        placeholder: {{ lang('admin.pages.content_ph')|json_encode|raw }},
+        placeholder: {{ lang('admin.pages.content_ph')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
         toolbar: [
             ['style', ['style']],
             ['font', ['bold', 'italic', 'underline', 'clear']],
@@ -74,7 +77,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ['insert', ['link']],
             ['view', ['fullscreen', 'codeview']]
         ],
-        lang: 'tr-TR'
+        lang: '{{ snLang }}'
     });
 });
 </script>

@@ -3,7 +3,7 @@
 {% block content %}
 {% set p = page ?? null %}
 {% if not p %}
-  <p class="p-4 text-gray-500">Sayfa bulunamadı.</p>
+  <p class="p-4 text-gray-500">{{ core__('page.not_found') }}</p>
 {% else %}
 <div class="mt-6 bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-hidden">
   <div class="px-6 py-4 border-b border-gray-200">

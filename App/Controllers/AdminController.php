@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Config\AdminNav;
+use App\Config\AdminOptions;
 use App\Models\Category;
 use App\Models\ContactMessage;
-use App\Models\DocPage;
+use Modules\Docs\Models\DocPage;
 use App\Models\Forum;
 use App\Models\Post;
 use App\Models\PostLike;
@@ -37,31 +39,65 @@ class AdminController extends BaseController
             $this->redirect(core_url('login'));
         }
 
-        if (!$user->role || !$user->role->is_staff) {
-            http_response_code(403);
-            echo "403 Forbidden - Access Denied";
-            exit;
+        // Kapı: is_staff DEĞİL, admin.access_panel izni (role_id=1 her zaman girer -> kilitlenme olmaz).
+        if (!\App\Services\Moderation\ModPermissionService::can($user, 'admin.access_panel')) {
+            $this->forbidden();
         }
 
-        // Admin 2FA: soru-cevap ile ek doğrulama (sadece 2FA açıksa ve bu sayfa 2FA sayfası değilse)
-        $adminPath = env('ADMIN_PATH', 'admin');
-        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
-        $twoFaRoutes = ['/' . $adminPath . '/twofa', '/' . $adminPath . '/security/twofa'];
-        $isTwoFaRoute = false;
-        foreach ($twoFaRoutes as $r) {
-            if (strpos($uri, $r) !== false) {
-                $isTwoFaRoute = true;
-                break;
+        // Admin 2FA: soru-cevap ile ek doğrulama. Muafiyet URL'ye değil denetleyiciye bağlı (sorgu dizesiyle atlatılamaz);
+        // 2FA ayar sayfaları AdminTwoFaController içinde kendileri requireTwoFaVerified() çağırır.
+        if (!$this instanceof AdminTwoFaController) {
+            $this->requireTwoFaVerified();
+        }
+    }
+
+    /** Admin 2FA tanımlıysa ve bu oturumda doğrulanmamışsa 2FA formuna yönlendirir. */
+    protected function requireTwoFaVerified(): void
+    {
+        $user = $this->app->auth()->user();
+        if (!$user || ($user->admin_twofa_question ?? '') === '') {
+            return;
+        }
+        $verifiedId = (int) \Forecor\Core\SessionManager::get()->get('admin_2fa_verified_user_id', 0);
+        if ($verifiedId !== (int) $user->id) {
+            $this->redirect(core_url(env('ADMIN_PATH', 'admin') . '/twofa'));
+            exit;
+        }
+    }
+
+    protected function forbidden(): never
+    {
+        http_response_code(403);
+        echo "403 Forbidden - Access Denied";
+        exit;
+    }
+
+    /** Yalnız Yönetici (role_id=1). Rol/izin/hassas kullanıcı işlemleri için. */
+    protected function requireAdmin(): void
+    {
+        if (!\App\Services\Moderation\ModPermissionService::isAdmin($this->app->auth()->user())) {
+            $this->forbidden();
+        }
+    }
+
+    /** Yönetici veya verilen izinlerden en az birine sahip (global kapsam). */
+    protected function requireAnyPerm(string ...$keys): void
+    {
+        $u = $this->app->auth()->user();
+        foreach ($keys as $k) {
+            if (\App\Services\Moderation\ModPermissionService::can($u, $k)) {
+                return;
             }
         }
-        $twoFaQuestion = $user->admin_twofa_question ?? '';
-        if ($twoFaQuestion !== '' && !$isTwoFaRoute) {
-            $session = \Forecor\Core\SessionManager::get();
-            $verifiedId = (int) $session->get('admin_2fa_verified_user_id', 0);
-            if ($verifiedId !== (int) $user->id) {
-                $this->redirect(core_url($adminPath . '/twofa'));
-                exit;
-            }
+        $this->forbidden();
+    }
+
+    /** Denetim günlüğü; tablo yoksa/hata olursa asıl işlemi bozmaz. */
+    protected function auditLog(string $action, ?string $targetType = null, ?int $targetId = null, ?int $forumId = null, ?int $userId = null, array $meta = []): void
+    {
+        try {
+            \App\Services\Moderation\ModLogService::record($this->app->auth()->user(), $action, $targetType, $targetId, $forumId, null, $userId, null, $meta);
+        } catch (\Throwable $e) {
         }
     }
 
@@ -73,180 +109,71 @@ class AdminController extends BaseController
         $adminPath = env('ADMIN_PATH', 'admin');
         $requestUri = $_SERVER['REQUEST_URI'] ?? '/' . $adminPath;
 
-        $navGroups = [
-            [
-                'id' => 'dashboard',
-                'icon' => 'ti-dashboard',
-                'label' => lang('admin.menu.dashboard'),
-                'url' => core_url($adminPath),
-                'children' => [],
-            ],
-            [
-                'id' => 'forum', 'icon' => 'ti-messages', 'label' => lang('admin.menu.forum'),
-                'children' => [
-                    ['icon' => 'ti-folders', 'label' => lang('admin.menu.categories'), 'url' => core_url($adminPath . '/forums'), 'match' => '/' . $adminPath . '/forums'],
-                    ['icon' => 'ti-tag', 'label' => lang('admin.menu.prefixes'), 'url' => core_url($adminPath . '/prefixes'), 'match' => '/' . $adminPath . '/prefixes'],
-                    ['icon' => 'ti-tags', 'label' => lang('admin.menu.tags'), 'url' => core_url($adminPath . '/tags'), 'match' => '/' . $adminPath . '/tags'],
-                    ['icon' => 'ti-bulb', 'label' => lang('idelist.admin_title'), 'url' => core_url($adminPath . '/idelist'), 'match' => '/' . $adminPath . '/idelist'],
-                    ['icon' => 'ti-list-details', 'label' => lang('admin.menu.topic_settings'), 'url' => core_url($adminPath . '/topic-settings'), 'match' => '/' . $adminPath . '/topic-settings'],
-                    ['icon' => 'ti-rss', 'label' => lang('admin.menu.rss_feeds'), 'url' => core_url($adminPath . '/rss-feeds'), 'match' => '/' . $adminPath . '/rss-feeds'],
-                    ['icon' => 'ti-trash', 'label' => lang('admin.menu.trash'), 'url' => core_url($adminPath . '/trash'), 'match' => '/' . $adminPath . '/trash'],
-                ],
-            ],
-            [
-                'id' => 'users', 'icon' => 'ti-users', 'label' => lang('admin.menu.users'),
-                'children' => [
-                    ['icon' => 'ti-user', 'label' => lang('admin.menu.user_list'), 'url' => core_url($adminPath . '/users'), 'match' => '/' . $adminPath . '/users'],
-                    ['icon' => 'ti-user-plus', 'label' => lang('admin.menu.invitations'), 'url' => core_url($adminPath . '/invitations'), 'match' => '/' . $adminPath . '/invitations'],
-                    ['icon' => 'ti-users-group', 'label' => lang('admin.menu.roles_groups'), 'url' => core_url($adminPath . '/roles'), 'match' => '/' . $adminPath . '/roles'],
-                    ['icon' => 'ti-lock-access', 'label' => lang('admin.menu.group_permissions'), 'url' => core_url($adminPath . '/group-permissions'), 'match' => '/' . $adminPath . '/group-permissions'],
-                    ['icon' => 'ti-forms', 'label' => lang('admin.menu.custom_fields'), 'url' => core_url($adminPath . '/custom-fields'), 'match' => '/' . $adminPath . '/custom-fields'],
-                    ['separator' => true],
-                    ['icon' => 'ti-ban', 'label' => lang('admin.menu.bans'), 'url' => core_url($adminPath . '/policies/bans'), 'match' => '/' . $adminPath . '/policies/bans'],
-                    ['icon' => 'ti-alert-triangle', 'label' => lang('admin.menu.warnings'), 'url' => core_url($adminPath . '/policies/warnings'), 'match' => '/' . $adminPath . '/policies/warnings'],
-                    ['separator' => true],
-                    ['icon' => 'ti-star', 'label' => lang('admin.menu.reputation'), 'url' => core_url($adminPath . '/reputations'), 'match' => '/' . $adminPath . '/reputations'],
-                    ['icon' => 'ti-award', 'label' => lang('admin.menu.rewards'), 'url' => core_url($adminPath . '/rewards'), 'match' => '/' . $adminPath . '/rewards'],
-                ],
-            ],
-            [
-                'id' => 'content', 'icon' => 'ti-file-text', 'label' => lang('admin.menu.content'),
-                'children' => [
-                    ['icon' => 'ti-file-text', 'label' => lang('admin.menu.pages'), 'url' => core_url($adminPath . '/pages'), 'match' => '/' . $adminPath . '/pages'],
-                    ['icon' => 'ti-mood-smile', 'label' => lang('admin.menu.smileys'), 'url' => core_url($adminPath . '/smileys'), 'match' => '/' . $adminPath . '/smileys'],
-                    ['icon' => 'ti-speakerphone', 'label' => lang('admin.menu.announcements_short'), 'url' => core_url($adminPath . '/announcements'), 'match' => '/' . $adminPath . '/announcements'],
-                    ['icon' => 'ti-ad-2', 'label' => lang('admin.menu.ads_short'), 'url' => core_url($adminPath . '/ads'), 'match' => '/' . $adminPath . '/ads'],
-                    ['icon' => 'ti-book-2', 'label' => lang('admin.menu.documentation'), 'url' => core_url($adminPath . '/documentation-settings'), 'match' => '/' . $adminPath . '/documentation-settings'],
-                ],
-            ],
-            [
-                'id' => 'portal', 'icon' => 'ti-layout-dashboard', 'label' => lang('admin.menu.portal'),
-                'children' => [
-                    ['icon' => 'ti-news', 'label' => lang('admin.menu.portal_articles'), 'url' => core_url($adminPath . '/portal-settings'), 'match' => '/' . $adminPath . '/portal-settings'],
-                    ['icon' => 'ti-layout-list', 'label' => lang('admin.menu.son_olaylar'), 'url' => core_url($adminPath . '/son-olaylar'), 'match' => '/' . $adminPath . '/son-olaylar'],
-                    ['icon' => 'ti-layout-dashboard', 'label' => lang('admin.menu.hero_card'), 'url' => core_url($adminPath . '/hero'), 'match' => '/' . $adminPath . '/hero'],
-                    ['icon' => 'ti-layout-sidebar', 'label' => lang('admin.menu.widget_management'), 'url' => core_url($adminPath . '/widgets'), 'match' => '/' . $adminPath . '/widgets'],
-                ],
-            ],
-            [
-                'id' => 'appearance', 'icon' => 'ti-color-swatch', 'label' => lang('admin.menu.appearance'),
-                'children' => [
-                    ['icon' => 'ti-color-swatch', 'label' => lang('admin.menu.theme_management'), 'url' => core_url($adminPath . '/themes'), 'match' => '/' . $adminPath . '/themes'],
-                    ['icon' => 'ti-menu-2', 'label' => lang('admin.menu.menus'), 'url' => core_url($adminPath . '/settings/menu'), 'match' => '/' . $adminPath . '/settings/menu'],
-                ],
-            ],
-            [
-                'id' => 'settings', 'icon' => 'ti-settings', 'label' => lang('admin.menu.settings'),
-                'children' => [
-                    ['icon' => 'ti-home-cog', 'label' => lang('admin.menu.general_settings'), 'url' => core_url($adminPath . '/settings/general'), 'match' => '/' . $adminPath . '/settings/general'],
-                    ['icon' => 'ti-user-cog', 'label' => lang('admin.menu.user_settings'), 'url' => core_url($adminPath . '/user-settings'), 'match' => '/' . $adminPath . '/user-settings'],
-                    ['icon' => 'ti-message-cog', 'label' => lang('admin.menu.forum_post'), 'url' => core_url($adminPath . '/topic-post-settings'), 'match' => '/' . $adminPath . '/topic-post-settings'],
-                    ['icon' => 'ti-bell', 'label' => lang('admin.menu.notification_settings'), 'url' => core_url($adminPath . '/communication-settings'), 'match' => '/' . $adminPath . '/communication-settings'],
-                    ['separator' => true],
-                    ['icon' => 'ti-mail-cog', 'label' => lang('admin.menu.mail_smtp'), 'url' => core_url($adminPath . '/settings/mail'), 'match' => '/' . $adminPath . '/settings/mail'],
-                    ['icon' => 'ti-search', 'label' => lang('admin.menu.seo_meta'), 'url' => core_url($adminPath . '/settings/seo'), 'match' => '/' . $adminPath . '/settings/seo'],
-                    ['icon' => 'ti-device-mobile', 'label' => lang('admin.menu.pwa_settings'), 'url' => core_url($adminPath . '/pwa-settings'), 'match' => '/' . $adminPath . '/pwa-settings'],
-                    ['icon' => 'ti-cloud-upload', 'label' => lang('admin.menu.storage_s3_r2'), 'url' => core_url($adminPath . '/settings/storage'), 'match' => '/' . $adminPath . '/settings/storage'],
-                    ['icon' => 'ti-bug', 'label' => lang('admin.menu.debug_mode'), 'url' => core_url($adminPath . '/settings/debug'), 'match' => '/' . $adminPath . '/settings/debug'],
-                    ['icon' => 'ti-language', 'label' => lang('admin.menu.languages'), 'url' => core_url($adminPath . '/languages'), 'match' => '/' . $adminPath . '/languages'],
-                ],
-            ],
-            [
-                'id' => 'communication', 'icon' => 'ti-mail', 'label' => lang('admin.menu.communication'),
-                'children' => [
-                    ['icon' => 'ti-mail-opened', 'label' => lang('admin.menu.incoming_messages'), 'url' => core_url($adminPath . '/contact'), 'match' => '/' . $adminPath . '/contact'],
-                    ['icon' => 'ti-send', 'label' => lang('admin.menu.send_mail'), 'url' => core_url($adminPath . '/communication/send'), 'match' => '/' . $adminPath . '/communication/send'],
-                    ['icon' => 'ti-mail-forward', 'label' => lang('admin.menu.bulk_mail'), 'url' => core_url($adminPath . '/communication/bulk-mail'), 'match' => '/' . $adminPath . '/communication/bulk-mail'],
-                    ['icon' => 'ti-users', 'label' => lang('admin.menu.bulk_message'), 'url' => core_url($adminPath . '/communication/bulk'), 'match' => '/' . $adminPath . '/communication/bulk'],
-                    ['icon' => 'ti-file-text', 'label' => lang('admin.menu.message_templates'), 'url' => core_url($adminPath . '/communication/message-templates'), 'match' => '/' . $adminPath . '/communication/message-templates'],
-                    ['icon' => 'ti-template', 'label' => lang('admin.menu.mail_templates'), 'url' => core_url($adminPath . '/communication/mail-templates'), 'match' => '/' . $adminPath . '/communication/mail-templates'],
-                ],
-            ],
-            [
-                'id' => 'security', 'icon' => 'ti-shield-lock', 'label' => lang('admin.menu.security'),
-                'children' => [
-                    ['icon' => 'ti-activity', 'label' => lang('admin.menu.live_traffic'), 'url' => core_url($adminPath . '/analytics'), 'match' => '/' . $adminPath . '/analytics'],
-                    ['icon' => 'ti-shield-cog', 'label' => lang('admin.menu.security_rules'), 'url' => core_url($adminPath . '/security'), 'match' => '/' . $adminPath . '/security'],
-                    ['icon' => 'ti-filter', 'label' => lang('admin.menu.censorship'), 'url' => core_url($adminPath . '/censorship'), 'match' => '/' . $adminPath . '/censorship'],
-                    ['icon' => 'ti-key', 'label' => lang('admin.menu.twofa'), 'url' => core_url($adminPath . '/security/twofa'), 'match' => '/' . $adminPath . '/security/twofa'],
-                    ['icon' => 'ti-robot', 'label' => lang('admin.menu.spam_zombie'), 'url' => core_url($adminPath . '/spam-zombie'), 'match' => '/' . $adminPath . '/spam-zombie'],
-                    ['icon' => 'ti-file-alert', 'label' => lang('admin.menu.security_log'), 'url' => core_url($adminPath . '/security/log'), 'match' => '/' . $adminPath . '/security/log'],
-                ],
-            ],
-            [
-                'id' => 'performance', 'icon' => 'ti-rocket', 'label' => lang('admin.menu.performance'),
-                'children' => [
-                    ['icon' => 'ti-database', 'label' => lang('admin.menu.cache_redis'), 'url' => core_url($adminPath . '/performance/cache'), 'match' => '/' . $adminPath . '/performance/cache'],
-                    ['icon' => 'ti-rocket', 'label' => lang('admin.menu.varnish_fpc'), 'url' => core_url($adminPath . '/performance/varnish'), 'match' => '/' . $adminPath . '/performance/varnish'],
-                    ['icon' => 'ti-file-zip', 'label' => lang('admin.menu.minify_cdn'), 'url' => core_url($adminPath . '/performance/minify'), 'match' => '/' . $adminPath . '/performance/minify'],
-                    ['icon' => 'ti-photo', 'label' => lang('admin.menu.image_lazy_load'), 'url' => core_url($adminPath . '/performance/assets'), 'match' => '/' . $adminPath . '/performance/assets'],
-                ],
-            ],
-            [
-                'id' => 'tools', 'icon' => 'ti-tool', 'label' => lang('admin.menu.tools'),
-                'children' => [
-                    ['icon' => 'ti-file-check', 'label' => lang('admin.menu.file_verification'), 'url' => core_url($adminPath . '/file-verification'), 'match' => '/' . $adminPath . '/file-verification'],
-                    ['icon' => 'ti-database-export', 'label' => lang('admin.menu.backup'), 'url' => core_url($adminPath . '/backup'), 'match' => '/' . $adminPath . '/backup'],
-                    ['icon' => 'ti-shield-check', 'label' => lang('admin.menu.stop_forum_spam'), 'url' => core_url($adminPath . '/stop-forum-spam'), 'match' => '/' . $adminPath . '/stop-forum-spam'],
-                    ['icon' => 'ti-file-text', 'label' => lang('admin.menu.error_log'), 'url' => core_url($adminPath . '/error-log'), 'match' => '/' . $adminPath . '/error-log'],
-                    ['icon' => 'ti-clock-play', 'label' => lang('admin.menu.cronjobs'), 'url' => core_url($adminPath . '/cronjobs'), 'match' => '/' . $adminPath . '/cronjobs'],
-                    ['icon' => 'ti-refresh', 'label' => lang('admin.menu.rebuild'), 'url' => core_url($adminPath . '/rebuild'), 'match' => '/' . $adminPath . '/rebuild'],
-                    ['icon' => 'ti-database-import', 'label' => lang('admin.menu.import'), 'url' => core_url($adminPath . '/import'), 'match' => '/' . $adminPath . '/import'],
-                    ['icon' => 'ti-puzzle', 'label' => lang('admin.menu.plugins'), 'url' => core_url($adminPath . '/plugins'), 'match' => '/' . $adminPath . '/plugins'],
-                    ['icon' => 'ti-alert-octagon', 'label' => lang('admin.menu.reset'), 'url' => core_url($adminPath . '/reset'), 'match' => '/' . $adminPath . '/reset'],
-                    ['separator' => true],
-                    ['icon' => 'ti-certificate', 'label' => 'Lisans Yönetimi', 'url' => core_url($adminPath . '/license'), 'match' => '/' . $adminPath . '/license'],
-                ],
-            ],
-        ];
+        $hooks = $this->app->hooks();
+        $tabs = AdminNav::withPlugins(
+            AdminNav::tabs($adminPath),
+            $hooks ? static fn (array $g): array => (array) $hooks->applyFilters('admin.menu', $g) : null
+        );
+        $tabs = AdminNav::prepare($tabs, $this->app->auth()->user(), $adminPath);
+        $active = AdminNav::resolve($tabs, $requestUri, $adminPath);
+        $item = $active['item'];
 
-        if ($this->app->hooks()) {
-            $navGroups = $this->app->hooks()->applyFilters('admin.menu', $navGroups);
-        }
-
-        $adminActiveGroup = 'dashboard';
-        $adminActiveChildUrl = '';
-        $bestMatchLen = 0;
-        $fullUri = $requestUri;
-
-        foreach ($navGroups as $group) {
-            $children = $group['children'] ?? [];
-            foreach ($children as $child) {
-                if (isset($child['separator'])) {
-                    continue;
-                }
-                $m = $child['match'] ?? '';
-                if ($m !== '' && strpos($fullUri, $m) !== false && strlen($m) > $bestMatchLen) {
-                    $bestMatchLen = strlen($m);
-                    $adminActiveGroup = $group['id'];
-                    $adminActiveChildUrl = $child['url'];
-                }
-            }
-        }
-        if ($bestMatchLen === 0) {
-            foreach ($navGroups as $group) {
-                $children = $group['children'] ?? [];
-                foreach ($children as $child) {
-                    if (isset($child['separator'])) {
-                        continue;
-                    }
-                    $m = $child['match'] ?? '';
-                    $basePath = $m !== '' ? strtok($m, '?') : '';
-                    if ($basePath !== false && $basePath !== '' && strpos($fullUri, $basePath) !== false && strlen($basePath) > $bestMatchLen) {
-                        $bestMatchLen = strlen($basePath);
-                        $adminActiveGroup = $group['id'];
-                        $adminActiveChildUrl = $child['url'];
-                    }
-                }
-            }
-        }
+        [$optTabs, $optGroup] = $this->optionsShell($item, $requestUri, $adminPath);
 
         return [
-            'adminNavGroups' => $navGroups,
-            'adminActiveGroup' => $adminActiveGroup,
-            'adminActiveChildUrl' => $adminActiveChildUrl,
-            'adminHasSubnav' => $adminActiveGroup !== 'dashboard',
+            'adminNavGroups' => $tabs,
+            'adminActiveGroup' => $active['tab'],
+            'adminActiveChildUrl' => $item['url'] ?? '',
+            'adminHasSubnav' => $active['tab'] !== 'home',
+            'adminOptionsTabs' => $optTabs,
+            'adminOptionsGroup' => $optGroup,
+            'adminBreadcrumb' => AdminNav::breadcrumb($tabs, $active),
         ];
+    }
+
+    /**
+     * Seçenekler kabuğu: aktif öğe bir seçenek grubuysa grubun sekme çubuğu.
+     * AdminOptions yoksa (WP-B gelmeden) null döner.
+     *
+     * @return array{0:?list<array{label:string,url:string,active:bool}>,1:?array{id:string,label:string,desc:string}}
+     */
+    private function optionsShell(?array $item, string $requestUri, string $adminPath): array
+    {
+        if ($item === null || !str_starts_with((string) ($item['id'] ?? ''), 'opt.') || !class_exists(AdminOptions::class)) {
+            return [null, null];
+        }
+        $id = substr($item['id'], 4);
+        try {
+            $g = AdminOptions::groups()[$id] ?? null;
+        } catch (\Throwable) {
+            return [null, null];
+        }
+        if (!is_array($g)) {
+            return [null, null];
+        }
+        $rows = [];
+        foreach (($g['tabs'] ?? []) as $t) {
+            $path = (string) ($t['path'] ?? $t[2] ?? '');
+            $match = array_map(static fn ($m) => AdminNav::full((string) $m, $adminPath), (array) ($t['match'] ?? $t[3] ?? [$path]));
+            $rows[] = [
+                'label' => lang((string) ($t['label_key'] ?? $t[1] ?? '')),
+                'url' => core_url(ltrim(AdminNav::full($path, $adminPath), '/')),
+                'match' => $match,
+            ];
+        }
+        // aktif sekme: tek öğeli sahte sekme dizisiyle aynı çözücü (yol sınırı + ?tab=)
+        $act = null;
+        foreach ($rows as $n => $r) {
+            $probe = AdminNav::resolve([['id' => 't', 'match' => [], 'children' => [['id' => 'x', 'url' => '', 'match' => $r['match']]]]], $requestUri, $adminPath);
+            if ($probe['item'] !== null && ($act === null || strlen((string) $r['match'][0]) > strlen((string) $rows[$act]['match'][0]))) {
+                $act = $n;
+            }
+        }
+        $out = [];
+        foreach ($rows as $n => $r) {
+            $out[] = ['label' => $r['label'], 'url' => $r['url'], 'active' => $n === ($act ?? 0)];
+        }
+        return [$out, ['id' => $id, 'label' => $item['label'], 'desc' => isset($g['desc_key']) ? lang((string) $g['desc_key']) : '']];
     }
 
     protected function view(string $view, array $data = []): string
@@ -264,12 +191,20 @@ class AdminController extends BaseController
         $data['app'] = $this->app;
         $data['attackModeOn'] = $this->app->getSettingRaw('security_attack_mode', '0') === '1';
         $data = array_merge($data, $this->getAdminNavData());
+        // Panel logosu: Sistem ayarlarındaki favicon, yoksa forum logosu, yoksa paketle gelen varsayılan.
+        $data['admin_logo_url'] = (string) ($this->getSetting('forum_favicon_url', '') ?: $this->getSetting('forum_logo_url', ''));
+        $data['admin_site_name'] = (string) $this->getSetting('seo_site_name', '');
         $data['version_upgrade_available'] = \App\Services\VersionCheckService::isUpgradeAvailable();
         $data['version_latest_remote'] = \App\Services\VersionCheckService::getLatestRemoteVersion();
         $data['version_current'] = \App\Version::VERSION;
         $data['version_file_status'] = \App\Services\VersionCheckService::getFileVerificationStatus();
         $data['version_integrity_problem'] = \App\Services\VersionCheckService::hasIntegrityProblems();
         $data['version_integrity_message'] = \App\Services\VersionCheckService::getIntegrityMessage();
+
+        // Eklenti şablonu: "@Eklenti/yol" (Twig namespace; PluginLoader::getPluginViewPaths)
+        if (str_starts_with($view, '@')) {
+            return $this->app->twig('admin')->render($view . '.html.twig', $data);
+        }
 
         if (is_file($twigPath)) {
             return $this->app->twig('admin')->render($twigTemplate, $data);
@@ -555,6 +490,41 @@ class AdminController extends BaseController
             'securityLogEntries' => $securityLogEntries,
             'systemInfo' => $systemInfo,
             'logLines' => $logLines,
+            'pendingTasks' => $this->pendingTasks($stats),
         ]);
+    }
+
+    /**
+     * Ana Sayfa "bekleyen işler": yalnız sayacı > 0 olan satırlar. Her kaynak hata verirse 0 sayılır.
+     *
+     * @return list<array{key:string,label:string,count:int,url:string,tone:string}>
+     */
+    private function pendingTasks(array $stats): array
+    {
+        $ap = (string) env('ADMIN_PATH', 'admin');
+        $count = static function (callable $fn): int {
+            try {
+                return max(0, (int) $fn());
+            } catch (\Throwable) {
+                return 0;
+            }
+        };
+        $rows = [
+            ['reports', (int) ($stats['pendingReports'] ?? 0), 'topic-settings', 'warning'],
+            ['contact', (int) ($stats['unreadContactCount'] ?? 0), 'contact', 'info'],
+            ['approval', $count(fn () => $this->getSetting('registration_requires_approval') === '1'
+                ? User::whereNull('approved_at')->count() : 0), 'users?filter=pending', 'warning'],
+            ['update', $count(fn () => \App\Services\VersionCheckService::isUpgradeAvailable() ? 1 : 0), 'update', 'info'],
+            ['integrity', $count(fn () => \App\Services\VersionCheckService::hasIntegrityProblems() ? 1 : 0), 'file-verification', 'danger'],
+            ['maintenance', $count(fn () => $this->getSetting('maintenance_mode') === '1' ? 1 : 0), 'settings/general', 'warning'],
+            ['attack', $count(fn () => $this->app->getSettingRaw('security_attack_mode', '0') === '1' ? 1 : 0), 'security', 'danger'],
+        ];
+        $out = [];
+        foreach ($rows as [$key, $n, $path, $tone]) {
+            if ($n > 0) {
+                $out[] = ['key' => $key, 'label' => lang('admin.nav.pending.' . $key), 'count' => $n, 'url' => core_url($ap . '/' . $path), 'tone' => $tone];
+            }
+        }
+        return $out;
     }
 }

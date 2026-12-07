@@ -19,6 +19,9 @@ class ThemeAssetController
 
     public function serve(string $path): void
     {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close(); // statik dosya: oturum kilidi paralel istekleri bloklamasın
+        }
         $path = str_replace(['../', '..\\'], '', $path);
         $path = trim($path, '/');
         if ($path === '') {
@@ -66,7 +69,16 @@ class ThemeAssetController
         ];
         $mime = $mimes[$ext] ?? 'application/octet-stream';
         header('Content-Type: ' . $mime);
-        header('Cache-Control: public, max-age=0, must-revalidate');
+        // Sürüm parametreli (?v=mtime) istekler değişmez sayılır; parametresiz olanlar doğrulanarak (ETag/304) önbelleğe alınır.
+        $mtime = (int) @filemtime($filePath);
+        $etag = '"' . dechex($mtime) . '-' . dechex((int) @filesize($filePath)) . '"';
+        header('ETag: ' . $etag);
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+        header('Cache-Control: ' . (isset($_GET['v']) && $_GET['v'] !== '' ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'));
+        if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {
+            http_response_code(304);
+            return;
+        }
         readfile($filePath);
     }
 

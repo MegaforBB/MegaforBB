@@ -92,11 +92,14 @@ if (!function_exists('app_url_base_path')) {
         $url = function_exists('core_config') ? core_config('app.url', '') : '';
         if ($url !== '' && $url !== null) {
             $parsed = parse_url((string) $url, PHP_URL_PATH);
-            if ($parsed !== null && $parsed !== '') {
-                $base = '/' . trim(str_replace('\\', '/', $parsed), '/');
-                $cached = ($base === '/') ? '' : $base;
+            // APP_URL kök domain ise (path yok veya /) base boş — cPanel public_html + /public rewrite senaryosu
+            if ($parsed === null || $parsed === '' || $parsed === '/') {
+                $cached = '';
                 return $cached;
             }
+            $base = '/' . trim(str_replace('\\', '/', $parsed), '/');
+            $cached = ($base === '/') ? '' : $base;
+            return $cached;
         }
         if ($scriptName !== '') {
             $dir = trim(dirname($scriptName), '/');
@@ -459,23 +462,7 @@ if (!function_exists('core__')) {
         if ($appInstance !== null) {
             return $appInstance->translator()->get($key, $replace, $locale);
         }
-        // Fallback: eski static yükleme (App bootstrap öncesi)
-        static $lang = [];
-        $locale = $locale ?? core_config('app.locale', 'tr');
-        $ns = 'frontend';
-        if (!isset($lang[$ns][$locale])) {
-            $path = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lang' . DIRECTORY_SEPARATOR . $ns . DIRECTORY_SEPARATOR . $locale . '.php';
-            $lang[$ns][$locale] = is_file($path) ? require $path : [];
-        }
-        $value = $lang[$ns][$locale];
-        foreach (explode('.', $key) as $part) {
-            $value = is_array($value) && array_key_exists($part, $value) ? $value[$part] : $key;
-        }
-        $value = is_string($value) ? $value : $key;
-        foreach ($replace as $k => $v) {
-            $value = str_replace(':' . $k, (string) $v, $value);
-        }
-        return $value;
+        return strtr($key, array_combine(array_map(fn ($k) => ':' . $k, array_keys($replace)), array_map('strval', $replace)) ?: []);
     }
 }
 
@@ -488,31 +475,10 @@ if (!function_exists('admin__')) {
     {
         $appInstance = app();
         if ($appInstance !== null) {
-            $adminKey = 'admin.' . $key;
-            $result = $appInstance->translator()->get($adminKey, $replace, $locale);
-            if ($result !== $adminKey) {
-                return $result;
-            }
-            // Eski key ile de dene (geriye uyumluluk)
-            return $appInstance->translator()->get($key, $replace, $locale);
+            $t = $appInstance->translator();
+            return $t->tryGet('admin.' . $key, $replace, $locale) ?? $t->get($key, $replace, $locale);
         }
-        // Fallback: eski static yükleme
-        static $lang = [];
-        $locale = $locale ?? core_config('app.locale', 'tr');
-        $ns = 'admin';
-        if (!isset($lang[$ns][$locale])) {
-            $path = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lang' . DIRECTORY_SEPARATOR . $ns . DIRECTORY_SEPARATOR . $locale . '.php';
-            $lang[$ns][$locale] = is_file($path) ? require $path : [];
-        }
-        $value = $lang[$ns][$locale];
-        foreach (explode('.', $key) as $part) {
-            $value = is_array($value) && array_key_exists($part, $value) ? $value[$part] : $key;
-        }
-        $value = is_string($value) ? $value : $key;
-        foreach ($replace as $k => $v) {
-            $value = str_replace(':' . $k, (string) $v, $value);
-        }
-        return $value;
+        return strtr($key, array_combine(array_map(fn ($k) => ':' . $k, array_keys($replace)), array_map('strval', $replace)) ?: []);
     }
 }
 
@@ -529,7 +495,7 @@ if (!function_exists('core_e')) {
     }
 }
 
-/** ui-avatars.com için baş harfler: kullanıcı adının ilk 1–2 karakteri (boşsa 'User'). */
+/** Baş harf avatarı için: kullanıcı adının ilk 1–2 karakteri (boşsa 'User'). Eski ui-avatars uyumu için tutuldu. */
 if (!function_exists('avatar_display_name')) {
     function avatar_display_name(?string $username): string
     {
@@ -545,16 +511,26 @@ if (!function_exists('avatar_display_name')) {
     }
 }
 
-/** Avatar yokken kullanılacak ui-avatars.com URL’si (baş harfler). */
+/**
+ * Avatar yokken kullanılacak YEREL baş harf avatarı (data: URI SVG). Üçüncü taraf servise (ui-avatars.com) istek atmaz;
+ * kullanıcı adı dışarı sızmaz. Renk, kullanıcı adından deterministik seçilir (beyaz metinle >= 4.5:1 kontrast).
+ * $size/$background/$color eski imza uyumu içindir; $background boş/varsayılansa palet kullanılır.
+ */
 if (!function_exists('avatar_fallback_url')) {
-    function avatar_fallback_url(?string $username, int $size = 64, string $background = '1a252f', string $color = 'ffffff'): string
+    function avatar_fallback_url(?string $username, int $size = 64, string $background = '', string $color = 'ffffff'): string
     {
-        $name = avatar_display_name($username);
-        return 'https://ui-avatars.com/api/?' . http_build_query([
-            'name' => $name,
-            'size' => $size,
-            'background' => $background,
-            'color' => $color,
+        $name = trim((string) $username);
+        $letters = $name === '' ? '?' : mb_strtoupper(mb_substr($name, 0, 2));
+        $palette = ['1a252f', '1d4ed8', '0f766e', '7e22ce', 'b45309', 'be123c', '4d7c0f', '475569', '0e7490', '4338ca'];
+        $bg = preg_match('/^[0-9a-f]{6}$/i', $background) && strtolower($background) !== '1a252f'
+            ? strtolower($background)
+            : $palette[abs(crc32(mb_strtolower($name))) % count($palette)];
+        $fg = preg_match('/^[0-9a-f]{3,6}$/i', $color) ? strtolower($color) : 'ffffff';
+        $svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='#{$bg}'/>"
+            . "<text x='32' y='32' dy='.35em' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-size='26' font-weight='600' fill='#{$fg}'>"
+            . htmlspecialchars($letters, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</text></svg>';
+        return 'data:image/svg+xml;charset=utf-8,' . strtr(rawurlencode($svg), [
+            '%20' => ' ', '%3D' => '=', '%2F' => '/', '%3A' => ':', '%27' => "'", '%2C' => ',', '%2E' => '.',
         ]);
     }
 }
@@ -604,9 +580,6 @@ if (!function_exists('core_body_to_html')) {
             return '';
         }
         $body = preg_replace('/\n{3,}/', "\n\n", $body);
-        if (class_exists(\App\Services\Import\BBCodeConverter::class) && preg_match('/\[(?:IMG|URL|B|I|U|S|CODE|QUOTE|LIST|COLOR|SIZE|MEDIA|SPOILER)\]/i', $body)) {
-            $body = \App\Services\Import\BBCodeConverter::convert($body);
-        }
         $body = core_quote_bb_to_html($body);
 
         $html = core_sanitize_html($body);
@@ -640,19 +613,13 @@ if (!function_exists('core_display_post_html')) {
     {
         $body = trim($body);
         $bodyHtml = trim($bodyHtml);
+        // İçe aktarılmış (XenForo/MyBB) eski BBCode: görüntülemede HTML'e çevrilir; yeni içerik BBCode ile yazılmaz.
+        $src = \App\Services\BBCodeLegacy::has($bodyHtml) ? $bodyHtml : ($bodyHtml === '' && \App\Services\BBCodeLegacy::has($body) ? $body : '');
+        if ($src !== '') {
+            return core_sanitize_html(core_quote_bb_to_html(\App\Services\BBCodeLegacy::toHtml($src)));
+        }
         if ($bodyHtml === '' && $body !== '' && function_exists('core_body_to_html')) {
             return core_body_to_html($body);
-        }
-        if ($bodyHtml !== '' && strpos($bodyHtml, '[IMG') === false) {
-            $hasImgAlt = preg_match('/\[IMG\s+alt=/i', $body);
-            $hasImgTag = preg_match('/<img\s/i', $bodyHtml);
-            if (!($hasImgAlt && !$hasImgTag)) {
-                return $bodyHtml;
-            }
-        }
-        if ($body !== '' && class_exists(\App\Services\Import\BBCodeConverter::class) && (strpos($bodyHtml, '[IMG') !== false || preg_match('/\[IMG\s+alt=/i', $body))) {
-            $converted = \App\Services\Import\BBCodeConverter::convert($body);
-            return core_sanitize_html(core_quote_bb_to_html($converted));
         }
         return $bodyHtml;
     }
@@ -743,12 +710,25 @@ if (!function_exists('core_sanitize_signature')) {
         }
         $allowed = '<b><i><u><a><br>';
         $html = strip_tags($html, $allowed);
-        $html = preg_replace_callback('/<a\s[^>]*href=(["\']?)([^"\'>\s]+)\1[^>]*>/i', function ($m) {
-            $url = $m[2];
-            if (preg_match('#^(https?://|/)#i', $url)) {
-                return $m[0];
+        // Her etiket yeniden kurulur: b/i/u/br özelliksiz; a yalnızca doğrulanmış href ile (onclick vb. ve sahte href= değerleri atılır).
+        $html = preg_replace_callback('/<(a|b|i|u|br)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i', function ($m) {
+            $tag = strtolower($m[1]);
+            if ($tag !== 'a') {
+                return '<' . $tag . '>';
             }
-            return '<a href="#">';
+            $href = '#';
+            if (preg_match_all('/([^\s"\'<>\/=]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/', $m[2], $attrs, PREG_SET_ORDER)) {
+                foreach ($attrs as $a) {
+                    if (strtolower($a[1]) === 'href') {
+                        $v = ltrim((string) (($a[2] ?? '') !== '' ? $a[2] : ((($a[3] ?? '') !== '') ? $a[3] : ($a[4] ?? ''))), "\x00..\x20");
+                        if (preg_match('#^(https?://|/)#i', $v)) {
+                            $href = $v;
+                        }
+                        break;
+                    }
+                }
+            }
+            return '<a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8', false) . '">';
         }, $html);
         $plain = strip_tags($html);
         if (mb_strlen($plain) > 260) {
@@ -784,7 +764,10 @@ if (!function_exists('core_sanitize_html')) {
             return '<pre class="mfbb-code-block"' . $rest . '>';
         }, $html);
         // Eğer içerik escape edilmiş HTML ise (örn. &lt;span&gt;) önce decode et; böylece render doğru çalışır
-        if (preg_match('/&lt;(?:p|span|div|strong|em|mark|sup|sub|u|br|a\b)/i', $html)) {
+        // YALNIZCA içerikte hiç gerçek HTML etiketi yoksa (tamamı kaçışlanmış gelmişse) çöz. Gerçek etiketler VARSA dokunma:
+        // kod örneklerindeki kaçışlanmış etiketler (&lt;?php, &lt;script&gt;, &lt;div&gt;) çözülürse sayfa bozulur (JS ekrana basılır, içerik kesilir).
+        if (preg_match('/&lt;(?:p|span|div|strong|em|mark|sup|sub|u|br|a\b)/i', $html)
+            && !preg_match('/<(?:p|div|span|br|h[1-6]|ul|ol|li|pre|table|blockquote|strong|em|a|img)\b/i', $html)) {
             $html = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
         if (preg_match('/<script|javascript:\s|data:\s*text\/html|on\w+\s*=\s*["\']?/i', $html) && class_exists(\App\Services\SecurityLogger::class)) {
@@ -793,14 +776,65 @@ if (!function_exists('core_sanitize_html')) {
         $allowedTags = '<p><br><strong><b><em><i><u><a><ul><ol><li><img><h2><h3><h4><h5><h6><h1><blockquote><code><pre><span><div><table><thead><tbody><tr><th><td><video><source><iframe><embed><figure><figcaption><oembed><hr><s><strike><del><sub><sup><mark><details><summary><input>';
         $html = strip_tags($html, $allowedTags);
         // Tüm event handler attribute'larını kaldır (onclick, onerror, onload vb.) — strip_tags bunları silmez
-        $html = preg_replace('/\s+on\w+\s*=\s*(?:["\'][^"\']*["\']|[^\s>]+)/i', '', $html);
-        // href ve src sadece güvenli URL olsun (javascript:, data: vb. engelle)
-        $html = preg_replace_callback('/<a\s[^>]*href=(["\']?)([^"\'>\s]+)\1[^>]*>/i', function ($m) {
-            $url = $m[2];
-            if (preg_match('#^(https?://|/|\#)#i', $url)) {
-                return $m[0];
+        // Etiket bazlı tarama: boşluksuz (`"x"onerror=`), `/` ayraçlı (`<details/open/ontoggle=`) ve tırnaksız biçimler dahil
+        // tüm on* / srcdoc / formaction attribute'larını at; style'ı yalnızca güvenli özellik whitelist'iyle bırak (UI redress önleme).
+        $html = preg_replace_callback('/<([a-z][a-z0-9]*)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i', function ($m) {
+            $self = preg_match('/\/\s*$/', $m[2]) ? ' /' : '';
+            $out = '';
+            $tag = strtolower($m[1]);
+            preg_match_all('/([^\s"\'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?/', $m[2], $attrs, PREG_SET_ORDER);
+            // iframe: yalnızca YouTube/Dailymotion embed; kapanış etiketi olsun olmasın her açılış etiketi burada doğrulanır.
+            if ($tag === 'iframe') {
+                foreach ($attrs as $a) {
+                    if (strtolower($a[1]) !== 'src') {
+                        continue;
+                    }
+                    $u = trim(html_entity_decode((string) (($a[2] ?? '') !== '' ? $a[2] : ((($a[3] ?? '') !== '') ? $a[3] : ($a[4] ?? ''))), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    if (preg_match('#^https?://(?:www\.)?(?:youtube\.com/embed/|youtube-nocookie\.com/embed/|dailymotion\.com/embed/video/)#i', $u)) {
+                        return '<iframe src="' . htmlspecialchars($u) . '" allowfullscreen loading="lazy">';
+                    }
+                }
+                return '';
             }
-            return '<a href="#">';
+            foreach ($attrs as $a) {
+                $name = $a[1];
+                if (preg_match('/^(on|srcdoc$|formaction$)/i', $name)) {
+                    continue;
+                }
+                $hasVal = count($a) > 2;
+                $val = $hasVal ? ($a[2] !== '' ? $a[2] : ((($a[3] ?? '') !== '') ? str_replace('"', '&quot;', $a[3]) : ($a[4] ?? ''))) : '';
+                // Değerde ham < > olamaz: tırnak içi "<img onerror=...>" metni sonraki bir dönüşümle (ör. smiley) canlı etikete dönemesin.
+                $val = str_replace(['<', '>'], ['&lt;', '&gt;'], $val);
+                $lname = strtolower($name);
+                // href: yalnızca http(s), mailto, kök-göreli veya #; başındaki boşluk/kontrol karakteri tarayıcıca atıldığı için kırpılır.
+                // src (embed/video/source): yalnızca http(s) veya kök-göreli. Ön ek, entity çözülmeden HAM değerde aranır.
+                if ($lname === 'href' || ($lname === 'src' && in_array($tag, ['embed', 'video', 'source'], true))) {
+                    $val = ltrim($val, "\x00..\x20");
+                    $ok = $lname === 'href'
+                        ? preg_match('#^(https?://|/|\#|mailto:)#i', $val)
+                        : preg_match('#^(https?://|/)#i', $val);
+                    if (!$ok) {
+                        if ($lname === 'src') {
+                            continue;
+                        }
+                        $val = '#';
+                    }
+                }
+                if (strtolower($name) === 'style') {
+                    $keep = [];
+                    foreach (explode(';', html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8')) as $decl) {
+                        if (preg_match('/^\s*(color|background-color|text-align|font-size|font-weight|font-style|text-decoration|width|height)\s*:\s*([#\w\s.,%()\-]+)\s*$/i', $decl, $d) && !preg_match('/url|expression|var\(/i', $d[2])) {
+                            $keep[] = strtolower($d[1]) . ':' . trim($d[2]);
+                        }
+                    }
+                    if ($keep === []) {
+                        continue;
+                    }
+                    $val = implode(';', $keep);
+                }
+                $out .= ' ' . $name . ($hasVal ? '="' . $val . '"' : '');
+            }
+            return '<' . $m[1] . $out . $self . '>';
         }, $html);
         // img: çift/tek tırnaklı src (TinyMCE + smiley URL'leri); eski regex boş veya bozuk src'yi yanlış eşleştiriyordu
         $html = preg_replace_callback('/<img\b[^>]*>/is', function ($m) {

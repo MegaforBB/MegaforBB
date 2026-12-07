@@ -39,16 +39,6 @@
                                 <option value="rtl">{{ lang('admin.languages.rtl')|e }}</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">{{ lang('admin.languages.copy_from')|e }}</label>
-                            <select name="copy_from" class="form-select">
-                                <option value="">— Kopyalama —</option>
-                                {% for el in existingLanguages %}
-                                <option value="{{ (el.code ?? '')|e('html_attr') }}">{{ (el.name ?? '')|e }} ({{ (el.code ?? '')|e }})</option>
-                                {% endfor %}
-                            </select>
-                            <small class="form-hint">{{ lang('admin.languages.copy_from_hint')|e }}</small>
-                        </div>
                     </div>
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary"><i class="ti ti-plus me-1"></i> {{ lang('admin.languages.add_new')|e }}</button>

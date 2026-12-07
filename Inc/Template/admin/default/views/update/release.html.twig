@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+<div class="page-header d-print-none"><div class="container-xl">
+    <a class="text-muted" href="{{ core_url(adminPath ~ '/update/releases') }}">← {{ lang('admin.update.changelog') }}</a>
+    <h2 class="page-title mt-1">v{{ version|e }} — {{ rel.title|default('')|e }}
+        {% if version == installed %}<span class="badge bg-green-lt ms-2">{{ lang('admin.update.installed') }}</span>{% endif %}</h2>
+    <div class="text-muted">{{ rel.date|default('')|e }}</div>
+</div></div>
+<div class="page-body"><div class="container-xl">
+    {% if rel.summary|default([]) %}
+    <div class="alert alert-info"><ul class="mb-0">{% for s in rel.summary %}<li>{{ s|e }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% for group, items in rel.groups|default({}) %}
+    <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title">{{ group|e }}</h3></div>
+        <ul class="list-group list-group-flush">{% for it in items %}<li class="list-group-item">{{ it|e }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+    <div class="d-flex justify-content-between">
+        {% if older %}<a class="btn btn-outline-secondary" href="{{ core_url(adminPath ~ '/update/releases/' ~ older) }}">← v{{ older|e }}</a>{% else %}<span></span>{% endif %}
+        {% if newer %}<a class="btn btn-outline-secondary" href="{{ core_url(adminPath ~ '/update/releases/' ~ newer) }}">v{{ newer|e }} →</a>{% endif %}
+    </div>
+</div></div>
+{% endblock %}

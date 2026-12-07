@@ -2,7 +2,6 @@
 {% set s = settings ?? {} %}
 {% set categories = categories ?? [] %}
 {% set allForums = allForums ?? [] %}
-{% set portalForumIds = s.portal_forum_ids ?? [] %}
 {% set card1 = s.portal_card_1 ?? {} %}
 {% set card2 = s.portal_card_2 ?? {} %}
 {% set card3 = s.portal_card_3 ?? {} %}
@@ -30,29 +29,13 @@
         <form action="{{ core_url(adminPath ~ '/portal-settings/update') }}" method="post">
             {{ core_csrf_field('admin_portal_settings')|raw }}
             <div class="card mb-4">
-                <div class="card-header"><h3 class="card-title">Portal</h3></div>
+                <div class="card-header"><h3 class="card-title">{{ lang('admin.portal_settings.card_title')|e }}</h3></div>
                 <div class="card-body">
                     <p class="text-muted small mb-3">{{ lang('admin.portal.home_type_hint_before') }}<a href="{{ core_url(adminPath ~ '/settings/general') }}">{{ lang('admin.portal.settings_general') }}</a>{{ lang('admin.portal.home_type_hint_after') }}</p>
                     <div class="mb-3">
+                    <div class="mb-3">
                         <label class="form-label">{{ lang('admin.portal.forums_for_topics') }}</label>
-                        <div class="border rounded p-3" style="max-height: 220px; overflow-y: auto;">
-                            {% for cat in categories %}
-                            <div class="mb-2">
-                                <span class="fw-semibold text-muted small">{{ (cat.name ?? '')|e }}</span>
-                                <div class="ms-3 mt-1">
-                                    {% for f in cat.forums ?? [] %}
-                                    <label class="form-check d-block">
-                                        <input type="checkbox" name="portal_forum_ids[]" value="{{ f.id }}" class="form-check-input" {{ f.id in portalForumIds ? 'checked' : '' }}>
-                                        <span class="form-check-label">{{ (f.name ?? '')|e }}</span>
-                                    </label>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            {% endfor %}
-                            {% if categories is empty %}
-                            <p class="text-muted small mb-0">{{ lang('admin.portal.no_forums') }} <a href="{{ core_url(adminPath ~ '/forums') }}">{{ lang('admin.portal.add_categories_forums') }}</a>.</p>
-                            {% endif %}
-                        </div>
+                        <div class="form-text">{{ lang('admin.opt.portal_forums_moved') }} <a href="{{ core_url(adminPath ~ '/son-olaylar') }}">{{ lang('admin.opt.portal_forums_goto') }}</a></div>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -83,7 +66,7 @@
                                 <input type="hidden" name="{{ pfx }}_enabled" value="0">
                                 <label class="form-check form-switch">
                                     <input type="checkbox" name="{{ pfx }}_enabled" value="1" class="form-check-input" {{ c.enabled ? 'checked' : '' }}>
-                                    <span class="form-check-label">Aktif</span>
+                                    <span class="form-check-label">{{ lang('admin.common.active')|e }}</span>
                                 </label>
                             </div>
                             <div class="col-md-6 mb-2">
@@ -95,7 +78,7 @@
                                 <input type="text" name="{{ pfx }}_description" class="form-control" value="{{ (c.description ?? '')|e }}">
                             </div>
                             <div class="col-md-4 mb-2">
-                                <label class="form-label">Tip</label>
+                                <label class="form-label">{{ lang('admin.portal_settings.field_type')|e }}</label>
                                 <select name="{{ pfx }}_type" class="form-select portal-card-type" data-slot="{{ slot }}">
                                     <option value="latest" {{ (c.type ?? '') == 'latest' ? 'selected' : '' }}>{{ lang('admin.portal.type_latest') }}</option>
                                     <option value="category" {{ (c.type ?? '') == 'category' ? 'selected' : '' }}>{{ lang('admin.portal.type_category') }}</option>
@@ -127,7 +110,7 @@
                                 <input type="number" name="{{ pfx }}_total" class="form-control" value="{{ c.total ?? 12 }}" min="4" max="24">
                             </div>
                             <div class="col-md-4 mb-2">
-                                <label class="form-label">Kart Vurgu Rengi</label>
+                                <label class="form-label">{{ lang('admin.portal_settings.card_accent')|e }}</label>
                                 <input type="color" name="{{ pfx }}_color" class="form-control form-control-color" value="{{ (c.color ?? '#1c8b42')|e }}" title="{{ lang('admin.portal.card_color') }}">
                             </div>
                             <div class="col-md-4 mb-2">
@@ -152,37 +135,6 @@
                 </div>
             </div>
 
-            <div class="card mb-4">
-                <div class="card-header"><h3 class="card-title">{{ lang('admin.portal.articles_system') }}</h3></div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <input type="hidden" name="article_comments_enabled" value="0">
-                        <label class="form-check form-switch">
-                            <input type="checkbox" name="article_comments_enabled" value="1" class="form-check-input" {{ s.article_comments_enabled ? 'checked' : '' }}>
-                            <span class="form-check-label">{{ lang('admin.portal.article_comments') }}</span>
-                        </label>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">{{ lang('admin.portal.article_forum_label') }}</label>
-                        <select name="article_forum_id" class="form-select">
-                            <option value="0" {{ (s.article_forum_id ?? 0) == 0 ? 'selected' : '' }}>{{ lang('admin.portal.article_select_off') }}</option>
-                            {% for f in articleForums ?? [] %}
-                            <option value="{{ f.id }}" {{ (s.article_forum_id ?? 0) == f.id ? 'selected' : '' }}>{{ (f.name ?? '')|e }}</option>
-                            {% endfor %}
-                        </select>
-                        {% if (articleForums ?? []) is empty %}
-                        <small class="form-hint text-muted">{{ lang('admin.portal.article_forum_hint_no_category') }}</small>
-                        {% endif %}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">{{ lang('admin.portal.articles_view') }}</label>
-                        <select name="articles_view_mode" class="form-select">
-                            <option value="list" {{ (s.articles_view_mode ?? 'list') == 'list' ? 'selected' : '' }}>{{ lang('admin.portal.layout_list') }}</option>
-                            <option value="grid" {{ (s.articles_view_mode ?? '') == 'grid' ? 'selected' : '' }}>{{ lang('admin.portal.layout_grid') }}</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
             <div class="mb-4">
                 <button type="submit" class="btn btn-primary">{{ lang('admin.common.save') }}</button>
                 <a href="{{ core_url(adminPath) }}" class="btn btn-outline-secondary">{{ lang('admin.common.cancel') }}</a>

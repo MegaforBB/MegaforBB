@@ -44,6 +44,62 @@ final class AnalyticsLogger
     }
 
     /**
+     * Yönetici çevrimiçi görünümü için üyenin son istek bağlamını kısa süreli saklar.
+     * Sorgu parametreleri kaydedilmez; dosya yalnızca aktif oturum penceresinde tutulur.
+     */
+    public static function recordOnlineMemberActivity(Cache $cache, int $userId, string $ip, string $uri, string $method, string $userAgent, string $route): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+
+        $page = parse_url($uri, PHP_URL_PATH);
+        $page = is_string($page) && $page !== '' ? $page : '/';
+        $page = preg_replace('/(?<![A-Za-z0-9])(?:[A-Fa-f0-9-]{36}|[A-Za-z0-9_-]{32,})(?![A-Za-z0-9])/', '[redacted]', $page) ?? $page;
+        $activity = [
+            'updated_at' => time(),
+            'page' => substr($page, 0, 512),
+            'method' => substr(strtoupper((string) preg_replace('/[^a-zA-Z]/', '', $method)), 0, 10),
+            'route' => substr((string) preg_replace('/[^a-zA-Z0-9_\\\\@.-]/', '', $route), 0, 160),
+            'ip' => substr($ip, 0, 45),
+            'user_agent' => substr($userAgent, 0, 255),
+        ];
+        if (!$cache->set('online_member_activity_' . $userId, $activity, 900)) {
+            error_log('MegaforBB: çevrimiçi üye etkinliği önbelleğe yazılamadı.');
+        }
+    }
+
+    /**
+     * Yönetici görünümünde yalnızca halen çevrimiçi olan üyelerin güncel istek bağlamlarını döndürür.
+     *
+     * @param list<int> $userIds
+     * @return array<int, array{updated_at:int,page:string,method:string,route:string,ip:string,user_agent:string}>
+     */
+    public static function getOnlineMemberActivities(Cache $cache, array $userIds, int $maxAgeSeconds = 900): array
+    {
+        $cutoff = time() - max(60, $maxAgeSeconds);
+        $activities = [];
+        foreach (array_unique(array_map('intval', $userIds)) as $userId) {
+            if ($userId <= 0) {
+                continue;
+            }
+            $activity = $cache->get('online_member_activity_' . $userId);
+            if (!is_array($activity) || (int) ($activity['updated_at'] ?? 0) < $cutoff) {
+                continue;
+            }
+            $activities[$userId] = [
+                'updated_at' => (int) $activity['updated_at'],
+                'page' => (string) ($activity['page'] ?? ''),
+                'method' => (string) ($activity['method'] ?? ''),
+                'route' => (string) ($activity['route'] ?? ''),
+                'ip' => (string) ($activity['ip'] ?? ''),
+                'user_agent' => (string) ($activity['user_agent'] ?? ''),
+            ];
+        }
+        return $activities;
+    }
+
+    /**
      * Bot detection by User-Agent. ['bot' => bool, 'name' => string|null]
      */
     public static function detectBot(string $userAgent): array
@@ -643,6 +699,62 @@ final class AnalyticsLogger
             }
         }
         return count($ips);
+    }
+
+    /**
+     * Çevrimiçi ziyaretçi ve bot sayıları TEK geçişte (benzersiz IP). Düşük yük için:
+     *  - pencereye girmeyen döndürülmüş dosyalar açılmaz (mtime; yeniden eskiye sıralıdır, ilk eski dosyada durulur),
+     *  - pencere dışı satırlar JSON çözülmeden atlanır (satır hep {"ts":<10 hane> ile başlar),
+     *  - dosya akış olarak okunur (tamamı belleğe alınmaz).
+     * Ziyaretçi = giriş yapmamış IP; aynı pencerede giriş yapmış bir üyenin IP'si ziyaretçiden düşülür
+     * (giriş öncesi ziyaret kaydı, kişiyi hem ziyaretçi hem üye göstermesin). Aynı IP'nin NAT arkasındaki diğer
+     * ziyaretçileri zaten tek IP olarak sayıldığından bu düşüm yeni bir hata sınıfı eklemez.
+     *
+     * @return array{guests:int,bots:int}
+     */
+    public static function onlinePresence(int $minutes): array
+    {
+        $dir = self::getLogDir();
+        if ($dir === null || !is_dir($dir)) {
+            return ['guests' => 0, 'bots' => 0];
+        }
+        $cutoff = time() - ($minutes * 60);
+        $guestIps = [];
+        $botIps = [];
+        $memberIps = [];
+        foreach (self::getLogFilesInOrder($dir) as $path) {
+            $isCurrent = basename($path) === self::CURRENT_FILE;
+            if (!$isCurrent && ((int) @filemtime($path)) < $cutoff) {
+                break;
+            }
+            $fh = @fopen($path, 'rb');
+            if ($fh === false) {
+                continue;
+            }
+            while (($line = fgets($fh)) !== false) {
+                if (strncmp($line, '{"ts":', 6) !== 0 || (int) substr($line, 6, 10) < $cutoff) {
+                    continue;
+                }
+                $isVisit = strpos($line, '"type":"visit"') !== false;
+                if (!$isVisit && strpos($line, '"type":"bot"') === false) {
+                    continue;
+                }
+                $e = json_decode($line, true);
+                $ip = is_array($e) ? (string) ($e['ip'] ?? '') : '';
+                if ($ip === '') {
+                    continue;
+                }
+                if (!$isVisit) {
+                    $botIps[$ip] = true;
+                } elseif (!empty($e['user_id'])) {
+                    $memberIps[$ip] = true;
+                } else {
+                    $guestIps[$ip] = true;
+                }
+            }
+            fclose($fh);
+        }
+        return ['guests' => count(array_diff_key($guestIps, $memberIps)), 'bots' => count($botIps)];
     }
 
     /**

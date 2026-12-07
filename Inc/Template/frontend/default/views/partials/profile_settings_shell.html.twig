@@ -5,7 +5,7 @@
 {% set avatarUrl = avatarUrl ?? '' %}
 {% if u %}
 {% set coverUrl = coverUrl ?? (u.cover_photo_path is not empty ? asset_url(u.cover_photo_path) : null) %}
-{% set avatarUrl = avatarUrl != '' ? avatarUrl : (u.avatar_path is not empty ? asset_url(u.avatar_path) : 'https://ui-avatars.com/api/?name=' ~ (avatar_display_name(u.username ?? '')|url_encode) ~ '&size=256') %}
+{% set avatarUrl = avatarUrl != '' ? avatarUrl : (u.avatar_path is not empty ? asset_url(u.avatar_path) : avatar_fallback_url(u.username ?? '')) %}
 
 <div class="ips-profile-wrap ips-profile-wrap--settings">
   <div class="ips-profile ips-profile--compact ips-profile--settings">

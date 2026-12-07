@@ -7,12 +7,12 @@
     <div class="page-header d-print-none mb-4">
         <div class="row align-items-center">
             <div class="col">
-                <h2 class="page-title"><i class="ti ti-file-text me-2"></i>Hata Logu</h2>
-                <div class="text-muted mt-1">Sunucu hata logu burada okunaklı biçimde listelenir. FTP ile dosyaya erişmeye gerek yok.</div>
+                <h2 class="page-title"><i class="ti ti-file-text me-2"></i>{{ lang('admin.error_log.title')|e }}</h2>
+                <div class="text-muted mt-1">{{ lang('admin.error_log.subtitle')|e }}</div>
             </div>
             <div class="col-auto">
                 <a href="{{ core_url(adminPath ~ '/error-log') }}" class="btn btn-primary">
-                    <i class="ti ti-refresh me-1"></i>Yenile
+                    <i class="ti ti-refresh me-1"></i>{{ lang('admin.error_log.refresh')|e }}
                 </a>
             </div>
         </div>
@@ -22,7 +22,7 @@
         <div class="card-header py-2">
             <div class="row align-items-center">
                 <div class="col">
-                    <span class="text-muted small"><i class="ti ti-file-code me-1"></i>Log dosyası:</span>
+                    <span class="text-muted small"><i class="ti ti-file-code me-1"></i>{{ lang('admin.error_log.log_file')|e }}</span>
                     <code class="ms-1 small">{{ logPath|e }}</code>
                 </div>
                 <div class="col-auto">
@@ -38,8 +38,8 @@
     <div class="card">
         <div class="card-body text-center py-5">
             <i class="ti ti-mood-empty text-muted mb-3" style="font-size: 3rem;"></i>
-            <p class="text-muted mb-0">Henüz log kaydı yok veya dosya okunamıyor.</p>
-            <p class="text-muted small mt-1">Hatalar <code>Content/storage/logs/megaforbb-YYYY-MM-DD.log</code> dosyasına yazılır.</p>
+            <p class="text-muted mb-0">{{ lang('admin.error_log.empty')|e }}</p>
+            <p class="text-muted small mt-1">{{ lang('admin.error_log.written_to', {path: '<code>Content/storage/logs/megaforbb-YYYY-MM-DD.log</code>'})|lang_html }}</p>
         </div>
     </div>
     {% else %}
@@ -49,10 +49,10 @@
                 <table class="table table-vcenter table-card table-hover mb-0">
                     <thead>
                         <tr>
-                            <th style="width: 140px;">Zaman</th>
-                            <th style="width: 100px;">Seviye</th>
-                            <th>Mesaj / Özet</th>
-                            <th style="width: 44px;"></th>
+                            <th scope="col" style="width: 140px;">{{ lang('admin.error_log.col_time')|e }}</th>
+                            <th scope="col" style="width: 100px;">{{ lang('admin.error_log.col_level')|e }}</th>
+                            <th scope="col">{{ lang('admin.error_log.col_message')|e }}</th>
+                            <th scope="col" style="width: 44px;"><span class="visually-hidden">{{ core_e(admin__('common.actions')) }}</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -72,8 +72,8 @@
                             </td>
                             <td>
                                 {% if entry.body is not empty %}
-                                <button type="button" class="btn btn-ghost-secondary btn-sm btn-icon error-log-toggle" data-target="detail-{{ loop.index }}" aria-label="Detay göster">
-                                    <i class="ti ti-chevron-down"></i>
+                                <button type="button" class="btn btn-ghost-secondary btn-sm btn-icon error-log-toggle" data-target="detail-{{ loop.index }}" aria-label="{{ lang('admin.error_log.show_detail')|e('html_attr') }}">
+                                    <i aria-hidden="true" class="ti ti-chevron-down"></i>
                                 </button>
                                 {% endif %}
                             </td>
@@ -84,7 +84,7 @@
             </div>
         </div>
         <div class="card-footer py-2 text-muted small">
-            <i class="ti ti-info-circle me-1"></i>Son {{ entries|length }} giriş (en yeniler üstte). Detay / stack trace için satırdaki ok simgesine tıklayın.
+            <i class="ti ti-info-circle me-1"></i>{{ lang('admin.error_log.footer', {count: entries|length})|e }}
         </div>
     </div>
     {% endif %}
@@ -92,11 +92,11 @@
 
 <style>
 .error-log-badge { font-weight: 600; }
-.error-log-badge-error, .error-log-badge-exception { background-color: #d63939; color: #fff; }
-.error-log-badge-warning { background-color: #f59e0b; color: #fff; }
+.error-log-badge-error, .error-log-badge-exception { background-color: #b42318; color: #fff; }
+.error-log-badge-warning { background-color: #8a5300; color: #fff; }
 .error-log-badge-notice { background-color: #206bc4; color: #fff; }
-.error-log-badge-debug { background-color: #656d77; color: #fff; }
-.error-log-badge-info { background-color: #4299e1; color: #fff; }
+.error-log-badge-debug { background-color: #475467; color: #fff; }
+.error-log-badge-info { background-color: #175cd3; color: #fff; }
 .error-log-row .error-log-summary { max-width: 100%; }
 .error-log-detail pre { font-size: 0.8rem; }
 </style>

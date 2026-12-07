@@ -25,9 +25,9 @@
                 <table class="table table-vcenter card-table table-striped table-hover">
                     <thead>
                         <tr>
-                            <th>{{ lang('admin.communication.template_name') }}</th>
-                            <th>{{ lang('admin.communication.subject') }}</th>
-                            <th class="w-1">{{ lang('admin.common.action') }}</th>
+                            <th scope="col">{{ lang('admin.communication.template_name') }}</th>
+                            <th scope="col">{{ lang('admin.communication.subject') }}</th>
+                            <th scope="col" class="w-1">{{ lang('admin.common.action') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -38,7 +38,7 @@
                             <td>
                                 <div class="btn-list">
                                     <a href="{{ core_url(adminPath ~ '/communication/message-templates/edit/' ~ t.id) }}" class="btn btn-sm btn-outline-primary">{{ lang('admin.common.edit') }}</a>
-                                    <form action="{{ core_url(adminPath ~ '/communication/message-templates/delete/' ~ t.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('{{ lang('admin.common.confirm_delete') }}');">
+                                    <form action="{{ core_url(adminPath ~ '/communication/message-templates/delete/' ~ t.id) }}" method="POST" style="display:inline;" data-confirm="{{ lang('admin.common.confirm_delete')|e('html_attr') }}" data-confirm-type="danger">
                                         {{ core_csrf_field('admin_communication')|raw }}
                                         <button type="submit" class="btn btn-sm btn-outline-danger">{{ lang('admin.common.delete') }}</button>
                                     </form>

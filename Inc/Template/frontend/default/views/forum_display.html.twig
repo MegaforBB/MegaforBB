@@ -4,20 +4,20 @@
 {% set forum = forum ?? null %}
 {% set topics = topics ?? [] %}
 {% if not forum %}
-  <p class="p-4 text-gray-500">Forum bulunamadı.</p>
+  <p class="p-4 text-gray-500">{{ core__('topic_create.forum_not_found') }}</p>
 {% else %}
 
 <div class="mfbb-forum-view">
 <div class="mt-4 text-sm text-gray-600">
-  <nav aria-label="Breadcrumb" class="bg-white border border-gray-200 rounded-xl shadow-sm px-4 py-2.5">
+  <nav aria-label="{{ core__('a11y.breadcrumb')|e('html_attr') }}" class="bg-white border border-gray-200 rounded-xl shadow-sm px-4 py-2.5">
     <ol class="flex items-center gap-2 flex-wrap">
       <li><a href="{{ core_url('') }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core__('common.home') }}</a></li>
-      <li>›</li>
+      <li aria-hidden="true">›</li>
       {% if parent_forum is defined and parent_forum %}
       <li><a href="{{ core_url('forum/' ~ (parent_forum.slug|e('url'))) }}" class="text-[#1a252f] hover:text-blue-500 hover:underline">{{ core_e(parent_forum.name) }}</a></li>
-      <li>›</li>
+      <li aria-hidden="true">›</li>
       {% endif %}
-      <li class="text-gray-700">{{ core_e(forum.name) }}</li>
+      <li class="text-gray-700" aria-current="page">{{ core_e(forum.name) }}</li>
     </ol>
   </nav>
 </div>
@@ -27,39 +27,40 @@
 {% set forum_base_url = forum_url|default(core_url('forum/' ~ (forum.slug|e('url')))) %}
 {% set pagination = pagination ?? { page: 1, total_pages: 1, total: topics|length, per_page: topics|length } %}
 {% set pagination_base = pagination_base|default(forum_base_url ~ '?') %}
+{% set bulk_on = (bulk_actions ?? [])|length > 0 %}
 
 <div class="mt-6 space-y-4">
   <div class="flex flex-col gap-3">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <h1 class="text-lg sm:text-xl font-semibold text-[#1a252f]">{{ core_e(forum.name) }}</h1>
+      <h1 class="text-lg sm:text-xl font-semibold text-[#1a252f]">{{ core_e((seo_h1 is defined and seo_h1 is not empty) ? seo_h1 : forum.name) }}</h1>
       {% if user %}
       <form action="{{ core_url('mark-all-read') }}" method="post" class="inline">
         {{ core_csrf_field('mark_all_read')|raw }}
         <button type="submit" class="text-xs sm:text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md px-2.5 sm:px-3 py-2 transition-colors" title="{{ core__('topic.mark_all_read_title')|e('html_attr') }}">
-          <i class="fa-solid fa-check-double mr-1"></i><span class="hidden sm:inline">{{ core__('topic.mark_all_read') }}</span><span class="sm:hidden">{{ core__('topic.mark_all_read_short') }}</span>
+          <i class="fa-solid fa-check-double mr-1" aria-hidden="true"></i><span class="hidden sm:inline">{{ core__('topic.mark_all_read') }}</span><span class="sm:hidden">{{ core__('topic.mark_all_read_short') }}</span>
         </button>
       </form>
-      <a href="{{ forum_new_topic_url|default(core_url('forum/' ~ (forum.slug|e('url')) ~ '/new-topic')) }}" class="text-xs sm:text-sm text-white bg-[#1a252f] hover:bg-[#172029] rounded-md px-3 sm:px-4 py-2"><i class="fa-solid fa-pen-to-square mr-1 sm:mr-2"></i>{{ core__('forum.new_topic') }}</a>
+      <a href="{{ forum_new_topic_url|default(core_url('forum/' ~ (forum.slug|e('url')) ~ '/new-topic')) }}" class="text-xs sm:text-sm text-white bg-[#1a252f] hover:bg-[#172029] rounded-md px-3 sm:px-4 py-2"><i class="fa-solid fa-pen-to-square mr-1 sm:mr-2" aria-hidden="true"></i>{{ core__('forum.new_topic') }}</a>
       {% endif %}
     </div>
     <div class="flex items-center justify-end" x-data="{ filterOpen: false }">
       <div class="relative">
-        <button type="button" @click="filterOpen = !filterOpen" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-gray-300 rounded-lg shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#1a252f] focus:ring-offset-1" aria-haspopup="true" :aria-expanded="filterOpen">
-          <i class="fa-solid fa-sliders text-slate-500"></i>
+        <button type="button" @click="filterOpen = !filterOpen" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-gray-300 rounded-lg shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#1a252f] focus:ring-offset-1" aria-haspopup="true" :aria-expanded="filterOpen" @keydown.escape.window="filterOpen = false">
+          <i class="fa-solid fa-sliders text-slate-500" aria-hidden="true"></i>
           <span>{{ core__('forum.filter_sort') }}</span>
-          <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform" :class="{ 'rotate-180': filterOpen }"></i>
+          <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform" aria-hidden="true" :class="{ 'rotate-180': filterOpen }"></i>
         </button>
-        <div x-show="filterOpen" @click.outside="filterOpen = false" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-20" x-cloak>
+        <div role="group" aria-label="{{ core__('forum.filter_sort')|e('html_attr') }}" x-show="filterOpen" @click.outside="filterOpen = false" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-20" x-cloak>
           <div class="px-3 py-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-gray-100 mb-1">{{ core__('forum.filter_period_label') }}</div>
-          <a href="{{ forum_base_url }}{% if topic_sort != 'newest' %}?sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.period_all') }}</a>
-          <a href="{{ forum_base_url }}?period=24h{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '24h' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.period_24h') }}</a>
-          <a href="{{ forum_base_url }}?period=3d{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '3d' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.period_3d') }}</a>
-          <a href="{{ forum_base_url }}?period=7d{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '7d' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.period_7d') }}</a>
-          <a href="{{ forum_base_url }}?period=1m{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '1m' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.period_1m') }}</a>
+          <a href="{{ forum_base_url }}{% if topic_sort != 'newest' %}?sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_period == '' %}aria-current="true"{% endif %}>{{ core__('forum.period_all') }}</a>
+          <a href="{{ forum_base_url }}?period=24h{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '24h' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_period == '24h' %}aria-current="true"{% endif %}>{{ core__('forum.period_24h') }}</a>
+          <a href="{{ forum_base_url }}?period=3d{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '3d' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_period == '3d' %}aria-current="true"{% endif %}>{{ core__('forum.period_3d') }}</a>
+          <a href="{{ forum_base_url }}?period=7d{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '7d' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_period == '7d' %}aria-current="true"{% endif %}>{{ core__('forum.period_7d') }}</a>
+          <a href="{{ forum_base_url }}?period=1m{% if topic_sort != 'newest' %}&sort={{ topic_sort }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_period == '1m' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_period == '1m' %}aria-current="true"{% endif %}>{{ core__('forum.period_1m') }}</a>
           <div class="border-t border-gray-100 mt-1 pt-1.5">
             <div class="px-3 py-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ core__('forum.filter_sort_label') }}</div>
-            <a href="{{ forum_base_url }}{% if topic_period != '' %}?period={{ topic_period }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_sort == 'newest' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.sort_newest') }}</a>
-            <a href="{{ forum_base_url }}?sort=oldest{% if topic_period != '' %}&period={{ topic_period }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_sort == 'oldest' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}">{{ core__('forum.sort_oldest') }}</a>
+            <a href="{{ forum_base_url }}{% if topic_period != '' %}?period={{ topic_period }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_sort == 'newest' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_sort == 'newest' %}aria-current="true"{% endif %}>{{ core__('forum.sort_newest') }}</a>
+            <a href="{{ forum_base_url }}?sort=oldest{% if topic_period != '' %}&period={{ topic_period }}{% endif %}" class="block px-3 py-2 text-sm {{ topic_sort == 'oldest' ? 'bg-[#1a252f]/10 text-[#1a252f] font-medium' : 'text-slate-700 hover:bg-gray-50' }}" {% if topic_sort == 'oldest' %}aria-current="true"{% endif %}>{{ core__('forum.sort_oldest') }}</a>
           </div>
         </div>
       </div>
@@ -69,7 +70,7 @@
   {% if subforums is defined and subforums is not empty %}
   <section class="bg-white ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
     <div class="px-5 py-2.5 border-b border-gray-200 bg-gray-50 text-gray-700 font-semibold text-sm flex items-center gap-2">
-      <i class="fa-solid fa-folder-tree"></i> {{ core__('forum.subforums')|default('Alt forumlar') }}
+      <i class="fa-solid fa-folder-tree" aria-hidden="true"></i> {{ core__('forum.subforums')|default('Alt forumlar') }}
     </div>
     <div class="divide-y divide-gray-200">
       {% for sub in subforums %}
@@ -93,9 +94,17 @@
   </section>
   {% endif %}
 
+  {# SeoPro: forum/kategori SEO giriş metni #}
+  {% if seo_intro_html is defined and seo_intro_html is not empty and (seo_intro_position|default('above_list')) != 'below_list' %}<div class="seo-intro" style="margin:12px 0;line-height:1.6">{{ seo_intro_html|raw }}</div>{% endif %}
   {% if topics_include_parent_fallback is defined and topics_include_parent_fallback %}
   <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-    <i class="fa-solid fa-info-circle mr-2"></i> {{ core__('forum.subforum_topics_fallback_hint')|default('Bu alt forumda veritabanında doğrudan konu bulunamadı; import nedeniyle konular üst forumda kayıtlı olabilir. Üst forum ve bu alt forumun konuları birlikte listeleniyor.') }}
+    <i class="fa-solid fa-info-circle mr-2" aria-hidden="true"></i> {{ core__('forum.subforum_topics_fallback_hint')|default('Bu alt forumda veritabanında doğrudan konu bulunamadı; import nedeniyle konular üst forumda kayıtlı olabilir. Üst forum ve bu alt forumun konuları birlikte listeleniyor.') }}
+  </div>
+  {% endif %}
+
+  {% if bulk_on and topics is not empty %}
+  <div class="mfbb-bulk flex flex-wrap items-center gap-3 text-sm text-gray-700">
+    <label class="inline-flex items-center gap-2"><input type="checkbox" class="mfbb-bulk-all rounded border-gray-300"> {{ core__('bulk.select_page') }}</label>
   </div>
   {% endif %}
 
@@ -109,12 +118,13 @@
     </div>
     <div class="md:hidden w-full max-w-full overflow-hidden">
       {% for t in sticky_topics %}
-      {% include 'partials/forum_topic_list_card.html.twig' with { t: t, topic_row_theme: 'sticky', user: user ?? null } only %}
+      {% include 'partials/forum_topic_list_card.html.twig' with { t: t, topic_row_theme: 'sticky', user: user ?? null, bulk: bulk_on } only %}
       {% endfor %}
     </div>
     <div class="hidden md:block overflow-x-auto">
       <table class="w-full min-w-[780px] table-fixed border-collapse text-sm">
         <colgroup>
+          {% if bulk_on %}<col style="width:2.25rem">{% endif %}
           <col class="w-9">
           <col class="w-12">
           <col>
@@ -124,8 +134,9 @@
           <col style="width:4.5rem">
         </colgroup>
         <thead>
-          <tr class="border-b border-amber-200 bg-amber-100/90 text-left text-[11px] font-semibold text-amber-900/90 uppercase tracking-wide">
-            <th scope="col" class="px-1 py-2.5 align-middle w-9 text-center" title="{{ core__('forum.topic_list_th_status')|e('html_attr') }}"><span class="sr-only">{{ core__('forum.topic_list_th_status_sr') }}</span><i class="fa-solid fa-eye text-amber-800/80 text-[10px]" aria-hidden="true"></i></th>
+          <tr class="border-b border-amber-200 bg-amber-100/90 text-left text-xs font-semibold text-amber-900/90 uppercase tracking-wide">
+            {% if bulk_on %}<th scope="col" class="px-1 py-2.5 text-center"><input type="checkbox" class="mfbb-bulk-all rounded border-gray-300" aria-label="{{ core__('bulk.select_page')|e('html_attr') }}" title="{{ core__('bulk.select_page')|e('html_attr') }}"></th>{% endif %}
+            <th scope="col" class="px-1 py-2.5 align-middle w-9 text-center" title="{{ core__('forum.topic_list_th_status')|e('html_attr') }}"><span class="sr-only">{{ core__('forum.topic_list_th_status_sr') }}</span><i class="fa-solid fa-eye text-amber-800/80 text-xs" aria-hidden="true"></i></th>
             <th scope="col" class="px-2 py-2.5 align-middle w-12">{{ core__('forum.topic_list_th_user') }}</th>
             <th scope="col" class="px-2 py-2.5 align-middle min-w-[12rem]">{{ core__('forum.topic_list_th_topic_title') }}</th>
             <th scope="col" class="p-0 w-2 min-w-[0.5rem]" aria-hidden="true"></th>
@@ -136,7 +147,7 @@
         </thead>
         <tbody>
           {% for t in sticky_topics %}
-          {% include 'partials/forum_topic_list_row.html.twig' with { t: t, topic_row_theme: 'sticky', user: user ?? null } only %}
+          {% include 'partials/forum_topic_list_row.html.twig' with { t: t, topic_row_theme: 'sticky', user: user ?? null, bulk: bulk_on } only %}
           {% endfor %}
         </tbody>
       </table>
@@ -150,12 +161,13 @@
     {% if normal_topics is not empty %}
     <div class="md:hidden w-full max-w-full overflow-hidden">
       {% for t in normal_topics %}
-      {% include 'partials/forum_topic_list_card.html.twig' with { t: t, topic_row_theme: 'default', user: user ?? null } only %}
+      {% include 'partials/forum_topic_list_card.html.twig' with { t: t, topic_row_theme: 'default', user: user ?? null, bulk: bulk_on } only %}
       {% endfor %}
     </div>
     <div class="hidden md:block overflow-x-auto">
       <table class="w-full min-w-[780px] table-fixed border-collapse text-sm">
         <colgroup>
+          {% if bulk_on %}<col style="width:2.25rem">{% endif %}
           <col class="w-9">
           <col class="w-12">
           <col>
@@ -165,8 +177,9 @@
           <col style="width:4.5rem">
         </colgroup>
         <thead>
-          <tr class="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wide">
-            <th scope="col" class="px-1 py-2.5 align-middle w-9 text-center" title="{{ core__('forum.topic_list_th_status')|e('html_attr') }}"><span class="sr-only">{{ core__('forum.topic_list_th_status_sr') }}</span><i class="fa-solid fa-eye text-gray-500 text-[10px]" aria-hidden="true"></i></th>
+          <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">
+            {% if bulk_on %}<th scope="col" class="px-1 py-2.5 text-center"><input type="checkbox" class="mfbb-bulk-all rounded border-gray-300" aria-label="{{ core__('bulk.select_page')|e('html_attr') }}" title="{{ core__('bulk.select_page')|e('html_attr') }}"></th>{% endif %}
+            <th scope="col" class="px-1 py-2.5 align-middle w-9 text-center" title="{{ core__('forum.topic_list_th_status')|e('html_attr') }}"><span class="sr-only">{{ core__('forum.topic_list_th_status_sr') }}</span><i class="fa-solid fa-eye text-gray-500 text-xs" aria-hidden="true"></i></th>
             <th scope="col" class="px-2 py-2.5 align-middle w-12">{{ core__('forum.topic_list_th_user') }}</th>
             <th scope="col" class="px-2 py-2.5 align-middle min-w-[12rem]">{{ core__('forum.topic_list_th_topic_title') }}</th>
             <th scope="col" class="p-0 w-2 min-w-[0.5rem]" aria-hidden="true"></th>
@@ -177,7 +190,7 @@
         </thead>
         <tbody>
           {% for t in normal_topics %}
-          {% include 'partials/forum_topic_list_row.html.twig' with { t: t, topic_row_theme: 'default', user: user ?? null } only %}
+          {% include 'partials/forum_topic_list_row.html.twig' with { t: t, topic_row_theme: 'default', user: user ?? null, bulk: bulk_on } only %}
           {% endfor %}
         </tbody>
       </table>
@@ -195,15 +208,46 @@
   {% if pagination.total_pages > 1 %}
   <nav class="flex flex-wrap items-center justify-center gap-2" aria-label="{{ core__('common.pagination') }}">
     {% if pagination.page > 1 %}
-    <a href="{{ pagination_base }}page={{ pagination.page - 1 }}" class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"><i class="fa-solid fa-chevron-left mr-1"></i>{{ core__('common.prev') }}</a>
+    <a href="{{ pagination_base }}page={{ pagination.page - 1 }}" class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i>{{ core__('common.prev') }}</a>
     {% endif %}
     <span class="px-3 py-2 text-sm text-gray-600 bg-white border border-gray-200 rounded-lg">{{ pagination.page }} / {{ pagination.total_pages }}</span>
     {% if pagination.page < pagination.total_pages %}
-    <a href="{{ pagination_base }}page={{ pagination.page + 1 }}" class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{{ core__('common.next') }}<i class="fa-solid fa-chevron-right ml-1"></i></a>
+    <a href="{{ pagination_base }}page={{ pagination.page + 1 }}" class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{{ core__('common.next') }}<i class="fa-solid fa-chevron-right ml-1" aria-hidden="true"></i></a>
     {% endif %}
   </nav>
   {% endif %}
 </div>
 </div>
 {% endif %}
+{% if bulk_actions is defined and bulk_actions|length > 0 and forum %}
+<div id="mfbb-bulk-bar" class="mfbb-bulk hidden fixed bottom-0 inset-x-0 z-40 bg-[#1a252f] text-white shadow-lg border-t border-[#2a3a48]" role="region" aria-label="{{ core__('bulk.bar_label')|e('html_attr') }}"
+     data-url="{{ bulk_url }}" data-token="{{ core_csrf_token('forum_bulk') }}" data-period="{{ topic_period ?? '' }}" data-total-all="{{ bulk_total_all }}" data-chunk="200"
+     data-msg-all="{{ core__('bulk.select_all_forum', {n: bulk_total_all|number_format(0, ',', '.')})|e('html_attr') }}" data-msg-done="{{ core__('bulk.done')|e('html_attr') }}" data-msg-error="{{ core__('bulk.error')|e('html_attr') }}" data-msg-progress="{{ core__('bulk.progress')|e('html_attr') }}" data-msg-selected="{{ core__('bulk.selected')|e('html_attr') }}" data-msg-pick="{{ core__('bulk.pick_action')|e('html_attr') }}" data-msg-pick-forum="{{ core__('bulk.pick_forum')|e('html_attr') }}" data-msg-clear="{{ core__('bulk.clear')|e('html_attr') }}">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3 text-sm">
+    <span class="font-semibold" id="mfbb-bulk-count" role="status" aria-live="polite"></span>
+    <button type="button" id="mfbb-bulk-selall" class="underline hidden"></button>
+    <label class="sr-only" for="mfbb-bulk-action">{{ core__('bulk.action') }}</label>
+    <select id="mfbb-bulk-action" class="rounded-md border border-gray-300 bg-white text-gray-900 px-2 py-1.5">
+      <option value="">{{ core__('bulk.action') }}</option>
+      {% for a in ['move','delete','lock','unlock','hide','show','sticky','unsticky'] %}{% if a in bulk_actions %}
+      <option value="{{ a }}"{% if a == 'delete' or a == 'move' %} data-confirm="{{ core__('bulk.confirm_' ~ a)|e('html_attr') }}"{% endif %}>{{ core__('bulk.a_' ~ a) }}</option>
+      {% endif %}{% endfor %}
+    </select>
+    {% if 'move' in bulk_actions %}
+    <label class="sr-only" for="mfbb-bulk-target">{{ core__('bulk.target_forum') }}</label>
+    <select id="mfbb-bulk-target" class="hidden rounded-md border border-gray-300 bg-white text-gray-900 px-2 py-1.5 max-w-[14rem]">
+      <option value="">{{ core__('bulk.target_forum') }}</option>
+      {% for f in bulk_targets %}{% if f.id != forum.id %}<option value="{{ f.id }}">{{ core_e(f.name) }}</option>{% endif %}{% endfor %}
+    </select>
+    {% endif %}
+    <button type="button" id="mfbb-bulk-apply" class="rounded-md bg-white text-[#1a252f] font-semibold px-4 py-1.5 hover:bg-gray-200">{{ core__('bulk.apply') }}</button>
+    <button type="button" id="mfbb-bulk-clear" class="underline">{{ core__('bulk.clear') }}</button>
+    <span id="mfbb-bulk-msg" class="w-full text-amber-200" role="status" aria-live="polite"></span>
+  </div>
+</div>
+<script src="{{ core_url('js/topic-bulk.js') }}?v={{ public_asset_ver('js/topic-bulk.js') }}" defer></script>
+{% endif %}
+  {# SeoPro: alt SEO metni #}
+  {% if seo_intro_html is defined and seo_intro_html is not empty and (seo_intro_position|default('above_list')) == 'below_list' %}<div class="seo-intro" style="margin:12px 0;line-height:1.6">{{ seo_intro_html|raw }}</div>{% endif %}
+  {% if seo_outro_html is defined and seo_outro_html is not empty %}<div class="seo-outro" style="margin:16px 0;line-height:1.6">{{ seo_outro_html|raw }}</div>{% endif %}
 {% endblock %}

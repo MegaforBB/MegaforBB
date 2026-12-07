@@ -24,9 +24,27 @@ class UploadController extends BaseController
      * POST /upload/image — Toast UI Editor (addImageBlobHook) ve diğer editörler.
      * Yanıt: JSON { "url": "/path/to/image.jpg" } veya hata.
      */
+    /**
+     * CSRF: token (`_token` alanı veya X-CSRF-Token başlığı) ZORUNLU; tarayıcı JS çağıranları token gönderir.
+     */
+    public static function csrfOrSameOrigin(string $tokenId): bool
+    {
+        $tok = (string) ($_POST['_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        if ($tok !== '' && core_csrf_valid($tokenId, $tok)) {
+            return true;
+        }
+        return false;
+    }
+
     public function image(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+
+        if (!self::csrfOrSameOrigin('upload_image')) {
+            http_response_code(419);
+            echo json_encode(['error' => ['message' => core__('common.invalid_csrf')]]);
+            exit;
+        }
 
         if ($this->app->auth()->user() === null) {
             http_response_code(403);

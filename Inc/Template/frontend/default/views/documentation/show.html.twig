@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 {% block head_extra %}
-  <link rel="stylesheet" href="{{ core_url('css/documentation.css') }}?v={{ core_config('app.version', '1.0.0') }}">
+  <link rel="stylesheet" href="{{ core_url('css/documentation.css') }}?v={{ public_asset_ver('css/documentation.css') }}">
 {% endblock %}
 {% set docTitle = docTitle ?? 'Documentation' %}
 {% set sectionTree = sectionTree ?? [] %}
@@ -26,7 +26,7 @@
     <main class="doc-main">
       <div class="doc-main-inner">
         {% if breadcrumb is not empty %}
-        <nav class="doc-breadcrumb" aria-label="Breadcrumb">
+        <nav class="doc-breadcrumb" aria-label="{{ lang('front.common.breadcrumb')|e('html_attr') }}">
           <a href="{{ core_url('documentation') }}">{{ docTitle|e }}</a>
           {% for item in breadcrumb %}
           <span class="doc-breadcrumb-sep">/</span>
@@ -42,7 +42,7 @@
         <article class="doc-article">
           <h1>{{ currentPage ? currentPage.title|e : (currentSection ? currentSection.title|e : docTitle|e) }}</h1>
           {% if content is not empty %}
-            {{ content|raw }}
+            {{ core_sanitize_html(content)|raw }}
           {% elseif currentSection and not currentPage %}
             <p>{{ core__('documentation.no_pages_in_section')|default('No pages in this section yet.') }}</p>
           {% endif %}

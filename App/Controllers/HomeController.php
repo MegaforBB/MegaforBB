@@ -486,6 +486,7 @@ class HomeController extends BaseController
         $subforums = Forum::with(['lastPostUser', 'lastPost.topic'])->where('category_id', $categoryId)->whereNotNull('parent_id')->whereIn('parent_id', $forumIds)
             ->orderBy('sort_order')->orderBy('id')->get();
         $subforumByParent = [];
+        $subforumCountsByParent = [];
         $allForumIdsForTopics = $forumIds;
         $parentSlugById = [];
         foreach ($forums as $f) {
@@ -496,6 +497,11 @@ class HomeController extends BaseController
             if (!isset($subforumByParent[$pid])) {
                 $subforumByParent[$pid] = [];
             }
+            if (!isset($subforumCountsByParent[$pid])) {
+                $subforumCountsByParent[$pid] = ['topic_count' => 0, 'post_count' => 0];
+            }
+            $subforumCountsByParent[$pid]['topic_count'] += (int) $sub->topic_count;
+            $subforumCountsByParent[$pid]['post_count'] += (int) $sub->post_count;
             $subforumByParent[$pid][] = (object)[
                 'id' => $sub->id, 'name' => $sub->name, 'slug' => $sub->slug, 'description' => $sub->description,
                 'topic_count' => $sub->topic_count, 'post_count' => $sub->post_count,
@@ -532,7 +538,8 @@ class HomeController extends BaseController
         foreach ($forums as $f) {
             $obj = (object)[
                 'id' => $f->id, 'name' => $f->name, 'slug' => $f->slug, 'description' => $f->description, 'icon' => $f->icon ?? null, 'image_url' => $f->image_url ?? null,
-                'topic_count' => $f->topic_count, 'post_count' => $f->post_count,
+                'topic_count' => (int) $f->topic_count + ($subforumCountsByParent[$f->id]['topic_count'] ?? 0),
+                'post_count' => (int) $f->post_count + ($subforumCountsByParent[$f->id]['post_count'] ?? 0),
                 'last_post_id' => $f->last_post_id, 'last_post_at' => $f->last_post_at?->format('Y-m-d H:i:s') ?? null, 'last_post_user_id' => $f->last_post_user_id,
                 'last_post_username' => $f->lastPostUser?->username ?? null, 'last_post_avatar_path' => $f->lastPostUser?->avatar_path ?? null,
                 'last_post_topic_id' => $f->lastPost?->topic_id ?? null, 'last_post_topic_title' => $f->lastPost?->topic?->title ?? null, 'last_post_topic_slug' => $f->lastPost?->topic?->slug ?? null,

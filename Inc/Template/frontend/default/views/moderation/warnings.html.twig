@@ -1,0 +1,77 @@
+{% extends 'moderation/base.html.twig' %}
+{% set modNavActive = 'warnings' %}
+
+{% block mod_title %}{{ core__('mw.title_warnings') }}{% endblock %}
+
+{% block mod_actions %}
+{% if canWarn %}
+<a href="{{ core_url('moderation/warnings/new') }}" class="rounded bg-[#1a252f] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0f1720]">{{ core__('mw.a_new_warn') }}</a>
+{% endif %}
+{% endblock %}
+
+{% block mod_content %}
+<div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+  <form method="get" action="{{ core_url('moderation/warnings') }}" class="flex items-center gap-2">
+    <input type="number" name="user_id" min="1" value="{{ filterUserId ?: '' }}" placeholder="user_id" aria-label="{{ core__('mw.f_user')|e('html_attr') }}" class="w-28 rounded border border-gray-300 px-2 py-1.5">
+    <input type="hidden" name="only" value="{{ filterOnly }}">
+    <button type="submit" class="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50">{{ core__('mw.f_find') }}</button>
+  </form>
+  <div class="ml-auto flex items-center gap-2">
+    <a href="{{ core_url('moderation/warnings') }}" class="rounded px-3 py-1.5 {{ filterOnly != 'active' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50' }}">{{ core__('mw.a_filter_all') }}</a>
+    <a href="{{ core_url('moderation/warnings?only=active') }}" class="rounded px-3 py-1.5 {{ filterOnly == 'active' ? 'bg-[#1a252f] text-white font-medium' : 'bg-white ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50' }}">{{ core__('mw.a_filter_active') }}</a>
+  </div>
+</div>
+
+<div class="bg-white ring-1 ring-gray-200 shadow-sm rounded-lg overflow-x-auto">
+  <table class="min-w-full text-sm">
+    <thead class="bg-gray-50 text-left text-gray-600"><tr>
+      <th class="px-3 py-2">{{ core__('mw.col_user') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_points') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_title') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_issued_by') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_date') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_expires') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_status') }}</th>
+      <th class="px-3 py-2">{{ core__('mw.col_actions') }}</th>
+    </tr></thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for w in warnings %}
+      <tr class="hover:bg-gray-50/50">
+        <td class="px-3 py-2"><a href="{{ core_url('moderation/warnings?user_id=' ~ w.user_id) }}" class="text-blue-700 hover:underline">{{ core_e(w.user) }}</a></td>
+        <td class="px-3 py-2 font-medium">{{ w.points }}</td>
+        <td class="px-3 py-2">{{ core_e(w.title) }}{% if w.note %}<div class="text-xs text-gray-500">{{ core_e(w.note) }}</div>{% endif %}</td>
+        <td class="px-3 py-2 text-gray-600">{{ core_e(w.issuer ?? '—') }}</td>
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ w.created_at }}</td>
+        <td class="px-3 py-2 text-gray-600 whitespace-nowrap">{{ w.expires_at ?? core__('mw.never') }}</td>
+        <td class="px-3 py-2">
+          {% if w.revoked %}<span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ core__('mw.st_revoked') }}</span>
+          {% elseif w.expired %}<span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ core__('mw.st_expired') }}</span>
+          {% else %}<span class="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800">{{ core__('mw.st_active') }}</span>{% endif %}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          {% if w.post_url %}<a href="{{ w.post_url }}" class="text-blue-700 hover:underline mr-2">{{ core__('mw.a_view_post') }}</a>{% endif %}
+          {% if canRevoke and w.is_active %}
+          <form method="post" action="{{ core_url('moderation/warnings/' ~ w.id ~ '/revoke') }}" class="inline" data-confirm="{{ core__('mw.a_revoke_confirm')|e('html_attr') }}">
+            {{ core_csrf_field('mod_warn')|raw }}
+            <input type="hidden" name="reason" value="">
+            <button type="submit" class="text-red-700 hover:underline">{{ core__('mw.a_revoke') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="px-3 py-6 text-center text-gray-500">{{ core__('mw.empty_warnings') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-4 flex items-center gap-3 text-sm">
+  {% set qs = {'user_id': filterUserId ?: '', 'only': filterOnly} %}
+  {% if page > 1 %}<a class="hover:underline" href="?{{ qs|merge({page: page - 1})|url_encode }}">‹ {{ core__('mw.a_prev') }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }} ({{ total }})</span>
+  {% if page < pages %}<a class="hover:underline" href="?{{ qs|merge({page: page + 1})|url_encode }}">{{ core__('mw.a_next') }} ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

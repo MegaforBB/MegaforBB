@@ -7,10 +7,10 @@
     <div class="container-xl">
         <div class="row g-2 align-items-center">
             <div class="col">
-                <h2 class="page-title">{{ isEdit ? 'Widget düzenle' : 'Yeni widget' }}</h2>
+                <h2 class="page-title">{{ (isEdit ? lang('admin.widgets.edit_title') : lang('admin.widgets.add_title'))|e }}</h2>
             </div>
             <div class="col-auto">
-                <a href="{{ core_url(adminPath ~ '/widgets') }}" class="btn">Listeye dön</a>
+                <a href="{{ core_url(adminPath ~ '/widgets') }}" class="btn">{{ lang('admin.common.back_to_list')|e }}</a>
             </div>
         </div>
     </div>
@@ -23,7 +23,7 @@
                 {{ core_csrf_field(isEdit ? 'admin_widget_update' : 'admin_widget_store')|raw }}
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Tür</label>
+                        <label class="form-label">{{ lang('admin.widgets.field_type')|e }}</label>
                         <select name="type" id="widget-type" class="form-select">
                             {% for k, v in typeLabels %}
                             <option value="{{ core_e(k) }}" {{ (widget and widget.type == k) ? 'selected' : '' }}>{{ core_e(v) }}</option>
@@ -31,13 +31,13 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Başlık (admin listesinde görünür)</label>
-                        <input type="text" name="title" class="form-control" value="{{ widget ? core_e(widget.title) : '' }}" placeholder="Örn. Reklam alanı">
+                        <label class="form-label">{{ lang('admin.widgets.field_title')|e }}</label>
+                        <input type="text" name="title" class="form-control" value="{{ widget ? core_e(widget.title) : '' }}" placeholder="{{ lang('admin.widgets.field_title_ph')|e('html_attr') }}">
                     </div>
                     <div class="mb-3" id="widget-content-wrap" style="{{ (widget and widget.type != 'html') ? 'display:none' : '' }}">
-                        <label class="form-label">İçerik (HTML)</label>
-                        <textarea name="content" class="form-control font-monospace" rows="10" placeholder="<div>Reklam kodu veya özel HTML...</div>">{{ (widget and widget.type == 'html') ? core_e(widget.content ?? '') : '' }}</textarea>
-                        <small class="form-hint">Sadece HTML widget türünde kullanılır. Reklam scripti veya özel HTML girebilirsiniz.</small>
+                        <label class="form-label">{{ lang('admin.widgets.field_content')|e }}</label>
+                        <textarea name="content" class="form-control font-monospace" rows="10" placeholder="{{ lang('admin.widgets.field_content_ph')|e('html_attr') }}">{{ (widget and widget.type == 'html') ? core_e(widget.content ?? '') : '' }}</textarea>
+                        <small class="form-hint">{{ lang('admin.widgets.field_content_hint')|e }}</small>
                     </div>
                     <div class="mb-3" id="widget-tag-limit-wrap" style="{{ (widget and widget.type == 'tag_cloud') ? '' : 'display:none' }}">
                         <label class="form-label">{{ lang('admin.widgets.tag_cloud_limit_label') }}</label>
@@ -48,13 +48,13 @@
                         <input type="hidden" name="enabled" value="0">
                         <label class="form-check form-switch">
                             <input type="checkbox" name="enabled" value="1" class="form-check-input" {{ (not widget or widget.enabled) ? 'checked' : '' }}>
-                            <span class="form-check-label">Aktif</span>
+                            <span class="form-check-label">{{ lang('admin.common.active')|e }}</span>
                         </label>
                     </div>
                 </div>
                 <div class="card-footer">
-                    <button type="submit" class="btn btn-primary">{{ isEdit ? 'Güncelle' : 'Ekle' }}</button>
-                    <a href="{{ core_url(adminPath ~ '/widgets') }}" class="btn">İptal</a>
+                    <button type="submit" class="btn btn-primary">{{ (isEdit ? lang('admin.common.update') : lang('admin.common.add'))|e }}</button>
+                    <a href="{{ core_url(adminPath ~ '/widgets') }}" class="btn">{{ lang('admin.common.cancel')|e }}</a>
                 </div>
             </form>
         </div>

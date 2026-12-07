@@ -145,10 +145,10 @@
     if (this.checked) document.querySelectorAll('.prefix-style-btn').forEach(function(b){ b.classList.remove('border-primary'); b.classList.add('border-transparent'); });
   });
 
-  var forumsByCat = {{ forums_by_category_json|raw }};
-  var checkedForumIds = {{ prefixForumIds|json_encode|raw }};
-  var subforumLbl = {{ admin__('prefixes.subforum_label')|json_encode|raw }};
-  var noForumsTxt = {{ admin__('prefixes.no_forums_in_cat')|json_encode|raw }};
+  var forumsByCat = {{ forums_by_category_json|replace({'<': '\\u003C', '>': '\\u003E', '&': '\\u0026'})|raw }};
+  var checkedForumIds = {{ prefixForumIds|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+  var subforumLbl = {{ admin__('prefixes.subforum_label')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+  var noForumsTxt = {{ admin__('prefixes.no_forums_in_cat')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
   var catSelect = form.querySelector('select[name="category_id"]');
   var phEl = document.getElementById('prefix-forum-assign-placeholder');
   var listEl = document.getElementById('prefix-forum-assign-list');

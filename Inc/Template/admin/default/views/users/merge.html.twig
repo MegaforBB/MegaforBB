@@ -1,0 +1,101 @@
+{% extends 'base.html.twig' %}
+{% set adminPath = adminPath ?? env('ADMIN_PATH', 'admin') %}
+{% macro rows(data) %}
+<div class="table-responsive">
+    <table class="table table-vcenter card-table table-sm">
+        <thead><tr>
+            <th>{{ core_e(admin__('user_merge.col_table')) }}</th>
+            <th>{{ core_e(admin__('user_merge.col_column')) }}</th>
+            <th class="text-end">{{ core_e(admin__('user_merge.col_total')) }}</th>
+            <th class="text-end">{{ core_e(admin__('user_merge.col_moved')) }}</th>
+            <th class="text-end">{{ core_e(admin__('user_merge.col_conflict')) }}</th>
+        </tr></thead>
+        <tbody>
+        {% for r in data.rows %}
+            <tr><td><code>{{ core_e(r.table) }}</code></td><td><code>{{ core_e(r.column) }}</code></td>
+                <td class="text-end">{{ r.total }}</td><td class="text-end">{{ r.moved }}</td><td class="text-end">{{ r.conflict }}</td></tr>
+        {% else %}
+            <tr><td colspan="5" class="text-muted text-center">{{ core_e(admin__('user_merge.no_rows')) }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+{% block content %}
+<div class="page-header d-print-none">
+    <div class="container-xl">
+        <h2 class="page-title">{{ core_e(admin__('user_merge.title')) }}</h2>
+    </div>
+</div>
+<div class="page-body">
+    <div class="container-xl">
+        {% if error %}<div class="alert alert-danger" role="alert">{{ core_e(error) }}</div>{% endif %}
+        {% for w in warnings %}<div class="alert alert-warning" role="alert">{{ core_e(w) }}</div>{% endfor %}
+
+        {% if result %}
+        <div class="alert alert-success" role="status">
+            <strong>{{ core_e(admin__('user_merge.result_title')) }}.</strong>
+            {{ core_e(admin__('user_merge.result_summary', {old: result.old_username, new: result.new_username, moved: result.moved, conflict: result.conflict})) }}
+        </div>
+        <div class="card mb-3">{{ _self.rows(result) }}</div>
+        <a href="{{ core_url(adminPath ~ '/users') }}" class="btn btn-outline-secondary">{{ core_e(admin__('user_merge.back')) }}</a>
+        {% elseif not isFullAdmin %}
+        <div class="alert alert-danger">{{ core_e(admin__('user_merge.err_forbidden')) }}</div>
+        {% else %}
+        <p class="text-muted">{{ core_e(admin__('user_merge.intro')) }}</p>
+        <form method="post" action="{{ core_url(adminPath ~ '/users/merge') }}">
+            {{ core_csrf_field()|raw }}
+            <div class="row g-3 mb-3">
+                {% for k in ['a', 'b'] %}
+                {% set c = cards[k] %}
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header"><h3 class="card-title">{{ core_e(admin__('user_merge.account_' ~ k)) }}</h3></div>
+                        <div class="card-body">
+                            <label class="form-label" for="mg-{{ k }}">{{ core_e(admin__('user_merge.id_or_name')) }}</label>
+                            <input class="form-control mb-3" id="mg-{{ k }}" name="{{ k }}" value="{{ core_e(k == 'a' ? a : b) }}" required>
+                            {% if c %}
+                            <dl class="row mb-3">
+                                <dt class="col-5">ID / {{ core_e(admin__('users.username')) }}</dt><dd class="col-7">{{ c.u.id }} / <strong>{{ core_e(c.u.username) }}</strong></dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.email')) }}</dt><dd class="col-7">{{ core_e(c.u.email) }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.role')) }}</dt><dd class="col-7">{{ core_e(c.u.role ? c.u.role.name : '—') }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.registered')) }}</dt><dd class="col-7">{{ c.u.created_at ? c.u.created_at|date('d/m/Y H:i') : '—' }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.last_login')) }}</dt><dd class="col-7">{{ c.u.last_activity_at ? c.u.last_activity_at|date('d/m/Y H:i') : '—' }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.topics')) }}</dt><dd class="col-7">{{ c.s.topics }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.posts')) }}</dt><dd class="col-7">{{ c.s.posts }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.pms')) }}</dt><dd class="col-7">{{ c.s.pms }}</dd>
+                                <dt class="col-5">{{ core_e(admin__('user_merge.likes')) }}</dt><dd class="col-7">{{ c.s.likes }}</dd>
+                            </dl>
+                            {% endif %}
+                            <label class="form-check">
+                                <input class="form-check-input" type="radio" name="keep" value="{{ k }}" {{ keep == k ? 'checked' : '' }}>
+                                <span class="form-check-label">{{ core_e(admin__('user_merge.keep')) }}</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="text-muted small">{{ core_e(admin__('user_merge.keep_note')) }}</p>
+
+            {% if preview %}
+            <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title">{{ core_e(admin__('user_merge.preview_title')) }}</h3></div>
+                {{ _self.rows(preview) }}
+            </div>
+            {% endif %}
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="confirm" value="1" id="mg-confirm">
+                <label class="form-check-label text-danger" for="mg-confirm">{{ core_e(admin__('user_merge.confirm')) }}</label>
+            </div>
+            <div class="btn-list">
+                <button type="submit" name="mode" value="preview" class="btn btn-outline-secondary">{{ core_e(admin__('user_merge.preview')) }}</button>
+                <button type="submit" name="mode" value="merge" class="btn btn-danger">{{ core_e(admin__('user_merge.do_merge')) }}</button>
+                <a href="{{ core_url(adminPath ~ '/users') }}" class="btn btn-link">{{ core_e(admin__('user_merge.back')) }}</a>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

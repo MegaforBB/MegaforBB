@@ -10,7 +10,7 @@
 {% set customDefinitions = customDefinitions ?? [] %}
 {% set customValues = customValues ?? [] %}
 {% set coverUrl = profile.cover_photo_path is not empty ? asset_url(profile.cover_photo_path) : null %}
-{% set avatarUrl = profile.avatar_path is not empty ? asset_url(profile.avatar_path) : 'https://ui-avatars.com/api/?name=' ~ (avatar_display_name(profile.username ?? '')|url_encode) ~ '&size=256' %}
+{% set avatarUrl = profile.avatar_path is not empty ? asset_url(profile.avatar_path) : avatar_fallback_url(profile.username ?? '') %}
 
 <div class="ips-profile-page">
 {% include 'partials/profile_breadcrumb.html.twig' with { crumbs: [

@@ -2,7 +2,7 @@
 {% set q = pmQuota ?? {} %}
 <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-700 space-y-3">
   <p class="font-bold text-[#1a252f] text-sm flex items-center gap-2">
-    <i class="fa-solid fa-gauge-high text-[#1a252f]/70"></i>{{ core__('conv.quota_title') }}
+    <i class="fa-solid fa-gauge-high text-[#1a252f]/70" aria-hidden="true"></i>{{ core__('conv.quota_title') }}
   </p>
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
     <div class="flex justify-between gap-2 border-b border-slate-200/80 sm:border-0 pb-1 sm:pb-0">

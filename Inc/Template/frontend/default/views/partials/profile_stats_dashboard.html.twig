@@ -2,7 +2,6 @@
 {% set s = userStats ?? {} %}
 {% set c = statsCharts ?? null %}
 {% set reputationEnabled = reputationEnabled ?? true %}
-{% set idelistEnabled = idelistEnabled ?? false %}
 {% set portalEnabled = portal_enabled ?? false %}
 {% if c %}
 {% set chartJson = {
@@ -11,11 +10,10 @@
   topics: c.topics,
   posts: c.posts,
   articles: c.articles,
-  ideas: c.ideas,
   likes: c.likes,
   rep_received: c.rep_received,
   deltas: c.deltas
-}|json_encode %}
+}|merge(c.extra ?? {})|json_encode %}
 <div class="ips-stats-dashboard" id="ips-stats-dashboard"
   data-charts="{{ chartJson|e('html_attr') }}"
   data-this-month="{{ core_e(core__('member.stats_this_month')) }}"
@@ -59,17 +57,17 @@
       <canvas class="ips-dash-card__chart" height="56"></canvas>
     </div>
     {% endif %}
-    {% if idelistEnabled %}
-    <div class="ips-dash-card ips-dash-card--ideas" data-series="ideas">
+    {% for key, ex in profileExtras ?? {} %}
+    <div class="ips-dash-card ips-dash-card--{{ key }}" data-series="{{ key }}">
       <div class="ips-dash-card__top">
-        <span class="ips-dash-card__icon"><i class="fa-solid fa-lightbulb"></i></span>
-        <span class="ips-dash-card__label">{{ core__('member.contributions_ideas') }}</span>
+        <span class="ips-dash-card__icon"><i class="fa-solid {{ ex.icon }}"></i></span>
+        <span class="ips-dash-card__label">{{ core_e(ex.label) }}</span>
       </div>
-      <div class="ips-dash-card__value">{{ (s.idea_count ?? 0)|number_format(0) }}</div>
-      <div class="ips-dash-card__trend" data-delta="ideas"></div>
+      <div class="ips-dash-card__value">{{ ((s.extra_counts ?? {})[key] ?? 0)|number_format(0) }}</div>
+      <div class="ips-dash-card__trend" data-delta="{{ key }}"></div>
       <canvas class="ips-dash-card__chart" height="56"></canvas>
     </div>
-    {% endif %}
+    {% endfor %}
     <div class="ips-dash-card ips-dash-card--likes" data-series="likes">
       <div class="ips-dash-card__top">
         <span class="ips-dash-card__icon"><i class="fa-solid fa-heart"></i></span>
@@ -121,7 +119,7 @@
       <h2 class="ips-profile-panel__title"><i class="fa-solid fa-table-cells"></i> {{ core__('member.stats_detail_grid') }}</h2>
     </header>
     <div class="ips-profile-panel__body">
-      {% include 'partials/profile_stats_grid.html.twig' with { userStats: userStats, reputationEnabled: reputationEnabled, idelistEnabled: idelistEnabled, isOwnProfile: isOwnProfile ?? false } %}
+      {% include 'partials/profile_stats_grid.html.twig' with { userStats: userStats, reputationEnabled: reputationEnabled, isOwnProfile: isOwnProfile ?? false } %}
     </div>
   </section>
 </div>
