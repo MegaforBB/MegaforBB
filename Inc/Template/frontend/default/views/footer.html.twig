@@ -140,7 +140,7 @@
     <div class="w-full bg-[#141c24]">
       <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
-            <span class="text-gray-500 shrink-0">{{ core__('footer.copyright', { year: 'now'|date('Y'), name: siteName }) }}{% if siteName|lower != lang('common.site_name')|lower %} · {{ core__('footer.powered_by_prefix') }} <a href="https://www.megaforbb.org" target="_blank" rel="noopener" class="text-gray-400 hover:text-white transition-colors">{{ lang('common.site_name') }}</a>{% endif %}</span>
+            <span class="text-gray-500 shrink-0">{{ core__('footer.copyright', { year: 'now'|date('Y'), name: siteName }) }} · {% include 'partials/credit.html.twig' with {credit_class: 'text-gray-400 hover:text-white transition-colors'} %}</span>
             <div class="flex items-center gap-4 flex-wrap justify-center sm:justify-end">
               <span class="text-gray-500">{{ core__('footer.language') }}</span>
               <a href="{{ core_url('set-locale') }}?locale=tr" class="hover:text-white transition-colors{{ (locale ?? '') == 'tr' ? ' text-white font-medium' : '' }}">{{ core__('common.lang_tr') }}</a>

@@ -141,5 +141,14 @@ $t('%C4%B0brahimsarac -> member/ibrahimsarac', $got === 'member/ibrahimsarac', $
 $got = url_path_sanitize('member/' . rawurlencode('Şükrü Öz'));
 $t('boşluk ve Türkçe harfler slug olur', $got === 'member/sukru-oz', $got);
 
+// --- 4) lisans ibaresi: her temanın alt bilgisi MegaforBB ve Megabre'yi içerir
+echo "alt bilgi ibaresi\n";
+foreach (glob($base . '/Inc/Template/frontend/*/views/footer.html.twig') as $footer) {
+    $theme = basename(dirname($footer, 2));
+    $t("{$theme}: ortak ibare parçası çağrılıyor", str_contains((string) file_get_contents($footer), "include 'partials/credit.html.twig'"));
+}
+$out = (string) file_get_contents($base . '/Inc/Template/frontend/default/views/partials/credit.html.twig');
+$t('ibare parçası iki adı da taşır', str_contains($out, '>MegaforBB</a>') && str_contains($out, '>Megabre</a>'));
+
 echo $fail === 0 ? "TÜMÜ GEÇTİ\n" : "{$fail} BAŞARISIZ\n";
 exit($fail === 0 ? 0 : 1);
