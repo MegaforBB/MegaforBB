@@ -1,13 +1,13 @@
 {
-  "version": "1.12.15",
-  "build": 5,
+  "version": "1.12.16",
+  "build": 6,
   "released_at": "2026-12-07T00:00:00+00:00",
   "channel": "stable",
   "php_min": "8.2.0",
   "php_max": null,
-  "description": "MegaforBB 1.12.15 kararlı sürüm.",
-  "changelog_url": "https://github.com/MegaforBB/MegaforBB/releases/tag/v1.12.15",
-  "download_url": "https://github.com/MegaforBB/MegaforBB/releases/download/v1.12.15/MegaforBB-1.12.15.zip",
+  "description": "MegaforBB 1.12.16 kararlı sürüm.",
+  "changelog_url": "https://github.com/MegaforBB/MegaforBB/releases/tag/v1.12.16",
+  "download_url": "https://github.com/MegaforBB/MegaforBB/releases/download/v1.12.16/MegaforBB-1.12.16.zip",
   "upgrade_notes": [
     "Veritabanı migrasyonlarını çalıştırmayı unutmayın.",
     "Önbelleği ve opcode cache'i temizleyin."
