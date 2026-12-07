@@ -8,6 +8,20 @@ declare(strict_types=1);
  * Gruplar: 'Yeni', 'İyileştirme', 'Düzeltme', 'Veritabanı'. `--notes` verilmezse 'summary' maddeleri bildirimde kullanılır.
  */
 return [
+    '1.12.14' => [
+        'date' => '2026-12-07',
+        'title' => 'Kullanıcılar sayfası ve "son kayıt olan üye" düzeltmeleri',
+        'summary' => [
+            'Yönetim → Kullanıcılar sayfası birden fazla sayfa olduğunda hata veriyordu; düzeltildi',
+            'Alt bilgideki "son kayıt olan üye" artık gerçekten en son kayıt olan üyeyi gösterir',
+        ],
+        'groups' => [
+            'Düzeltme' => [
+                'Sayfalama bağlantıları kuran url_encode şablon filtresi dizi kabul etmediği için Kullanıcılar sayfası açılmıyordu. Aynı kalıbı kullanan dil düzenleme, moderasyon kaydı, onay kuyruğu ve uyarı sayfaları da düzeldi.',
+                'Son üye, en büyük üye numarasına göre seçiliyordu; dışarıdan aktarılan veya birleştirilen eski hesaplar "en yeni" görünebiliyordu. Artık kayıt tarihine göre seçilir. Veri aktarımı eklentisi de aynı kuralı kullanır.',
+            ],
+        ],
+    ],
     '1.12.13' => [
         'date' => '2026-10-27',
         'title' => 'Forum sayaçları, profil içerikleri ve çevrimiçi üye ayrıntıları',
