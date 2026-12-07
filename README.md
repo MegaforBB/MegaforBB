@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.12.15-blue" alt="Version 1.12.15">
+  <img src="https://img.shields.io/badge/version-1.12.16-blue" alt="Version 1.12.16">
   <img src="https://img.shields.io/badge/PHP-%3E%3D8.2-777BB4?logo=php&logoColor=white" alt="PHP 8.2+">
   <img src="https://img.shields.io/badge/license-MegaforBB%201.0-35c5dc" alt="MegaforBB License 1.0">
 </p>

@@ -8,6 +8,20 @@ declare(strict_types=1);
  * Gruplar: 'Yeni', 'İyileştirme', 'Düzeltme', 'Veritabanı'. `--notes` verilmezse 'summary' maddeleri bildirimde kullanılır.
  */
 return [
+    '1.12.16' => [
+        'date' => '2026-12-07',
+        'title' => 'Güvenlik güncellemeleri ve açılmayan üye profilleri',
+        'summary' => [
+            'Kütüphanelerdeki bilinen güvenlik açıkları kapatıldı (Twig, Symfony, Guzzle ve diğerleri)',
+            'Adında alt çizgi, boşluk veya özel karakter olan üyelerin profili artık açılıyor',
+        ],
+        'groups' => [
+            'Düzeltme' => [
+                'Güvenlik: composer denetimindeki 54 uyarının tamamı giderildi.',
+                'Kullanıcı adı adres satırında harf kaybediyordu (ör. ali_veli → aliveli) ve profil "bulunamadı" veriyordu. Üye, blog yazarı ve İdea Panosu kullanıcı sayfaları düzeldi.',
+            ],
+        ],
+    ],
     '1.12.15' => [
         'date' => '2026-12-07',
         'title' => 'Alt bilgi istatistik kartı gerçek verileri gösteriyor',
