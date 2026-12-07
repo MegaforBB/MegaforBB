@@ -118,8 +118,12 @@ class TemplateEngine
         $this->twig->addFilter(new TwigFilter('rtrim', function (string $s, string $ch = ' '): string {
             return rtrim($s, $ch);
         }));
-        $this->twig->addFilter(new TwigFilter('url_encode', function (?string $s): string {
-            return $s !== null ? rawurlencode($s) : '';
+        // Twig'in yerleşik url_encode'u gibi: dizi sorgu dizesine çevrilir (sayfalama bağlantıları), metin kodlanır.
+        $this->twig->addFilter(new TwigFilter('url_encode', function ($s): string {
+            if (is_array($s)) {
+                return http_build_query($s, '', '&', PHP_QUERY_RFC3986);
+            }
+            return $s !== null ? rawurlencode((string) $s) : '';
         }));
         $this->twig->addFilter(new TwigFilter('json_decode_array', function (?string $s): array {
             if ($s === null || $s === '') {
