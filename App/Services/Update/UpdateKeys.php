@@ -10,6 +10,6 @@ namespace App\Services\Update;
  */
 final class UpdateKeys
 {
-    public const PUBLIC_KEY = '14XKSYMP3kWUu2R6A/hRIJcAZhGTSy19HdoDfOIBzCw=';
+    public const PUBLIC_KEY = '/IA+c/zzbjIxG6nL1I09rho2WZBptlW2cVNxVPFxLzk=';
     public const PACKAGE_KEY = 'Zaf7MAU6hUnGk6a/i3fNf3vNnGieN4ymUW/Mm05VVZQ=';
 }
